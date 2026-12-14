@@ -8,8 +8,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/ent-extensions-tutorial/ent/post"
-	"github.com/ent-extensions-tutorial/ent/predicate"
+	"ent-extensions-tutorial/ent/post"
+	"ent-extensions-tutorial/ent/predicate"
 )
 
 // PostDelete is the builder for deleting a Post entity.

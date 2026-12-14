@@ -8,8 +8,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/ent-extensions-tutorial/ent/comment"
-	"github.com/ent-extensions-tutorial/ent/predicate"
+	"ent-extensions-tutorial/ent/comment"
+	"ent-extensions-tutorial/ent/predicate"
 )
 
 // CommentDelete is the builder for deleting a Comment entity.

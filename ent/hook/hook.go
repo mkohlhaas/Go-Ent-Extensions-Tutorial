@@ -6,7 +6,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/ent-extensions-tutorial/ent"
+	"ent-extensions-tutorial/ent"
 )
 
 // The CommentFunc type is an adapter to allow the use of ordinary

@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/ent-extensions-tutorial/ent"
-	"github.com/ent-extensions-tutorial/ent/mixin"
-	"github.com/ent-extensions-tutorial/ent/schema"
+	"ent-extensions-tutorial/ent"
+	"ent-extensions-tutorial/ent/mixin"
+	"ent-extensions-tutorial/ent/schema"
 	_ "github.com/mattn/go-sqlite3"
 )
 

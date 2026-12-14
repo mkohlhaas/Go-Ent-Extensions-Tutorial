@@ -1,4 +1,4 @@
-module github.com/ent-extensions-tutorial
+module ent-extensions-tutorial
 
 go 1.27.5
 

@@ -5,7 +5,7 @@ import (
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	entschema "entgo.io/ent/schema"
-	"github.com/ent-extensions-tutorial/ent/mixin"
+	"ent-extensions-tutorial/ent/mixin"
 )
 
 // User holds the schema definition for the User entity.

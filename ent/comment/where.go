@@ -7,7 +7,7 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
-	"github.com/ent-extensions-tutorial/ent/predicate"
+	"ent-extensions-tutorial/ent/predicate"
 	"github.com/google/uuid"
 )
 

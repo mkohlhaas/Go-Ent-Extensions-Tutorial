@@ -8,8 +8,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/ent-extensions-tutorial/ent/predicate"
-	"github.com/ent-extensions-tutorial/ent/user"
+	"ent-extensions-tutorial/ent/predicate"
+	"ent-extensions-tutorial/ent/user"
 )
 
 // UserDelete is the builder for deleting a User entity.

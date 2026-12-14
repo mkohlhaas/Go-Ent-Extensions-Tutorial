@@ -2,7 +2,7 @@
 
 package runtime
 
-// The schema-stitching logic is generated in github.com/ent-extensions-tutorial/ent/runtime.go
+// The schema-stitching logic is generated in ent-extensions-tutorial/ent/runtime.go
 
 const (
 	Version = "v0.14.6"                                         // Version of ent codegen.

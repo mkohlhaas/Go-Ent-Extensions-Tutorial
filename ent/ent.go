@@ -12,9 +12,9 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
-	"github.com/ent-extensions-tutorial/ent/comment"
-	"github.com/ent-extensions-tutorial/ent/post"
-	"github.com/ent-extensions-tutorial/ent/user"
+	"ent-extensions-tutorial/ent/comment"
+	"ent-extensions-tutorial/ent/post"
+	"ent-extensions-tutorial/ent/user"
 )
 
 // ent aliases to avoid import conflicts in user's code.

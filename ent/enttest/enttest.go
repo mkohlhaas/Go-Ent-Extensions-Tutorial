@@ -5,12 +5,12 @@ package enttest
 import (
 	"context"
 
-	"github.com/ent-extensions-tutorial/ent"
+	"ent-extensions-tutorial/ent"
 	// required by schema hooks.
-	_ "github.com/ent-extensions-tutorial/ent/runtime"
+	_ "ent-extensions-tutorial/ent/runtime"
 
 	"entgo.io/ent/dialect/sql/schema"
-	"github.com/ent-extensions-tutorial/ent/migrate"
+	"ent-extensions-tutorial/ent/migrate"
 )
 
 type (

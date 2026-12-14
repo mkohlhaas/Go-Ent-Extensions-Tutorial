@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"entgo.io/ent/entc"
 	"entgo.io/ent/entc/gen"
-	"github.com/ent-extensions-tutorial/ent/extension"
+	"ent-extensions-tutorial/ent/extension"
 )
 
 func main() {
@@ -18,7 +18,7 @@ func main() {
 	
 	if err := entc.Generate("../../ent/schema", &gen.Config{
 		Target:  "../../ent",
-		Package: "github.com/ent-extensions-tutorial/ent",
+		Package: "ent-extensions-tutorial/ent",
 	}, opts...); err != nil {
 		panic(err)
 	}

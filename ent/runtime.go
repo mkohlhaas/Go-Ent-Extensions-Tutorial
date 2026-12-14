@@ -5,10 +5,10 @@ package ent
 import (
 	"time"
 
-	"github.com/ent-extensions-tutorial/ent/comment"
-	"github.com/ent-extensions-tutorial/ent/post"
-	"github.com/ent-extensions-tutorial/ent/schema"
-	"github.com/ent-extensions-tutorial/ent/user"
+	"ent-extensions-tutorial/ent/comment"
+	"ent-extensions-tutorial/ent/post"
+	"ent-extensions-tutorial/ent/schema"
+	"ent-extensions-tutorial/ent/user"
 	"github.com/google/uuid"
 )
 
