@@ -1,0 +1,59 @@
+{{- /* Template override for Comment entity */ -}}
+
+{{- define "comment/query/extra" }}
+// {{.Name}}Query extensions
+
+// WithAuthor loads the author edge.
+func (cq *{{.Name}}Query) WithAuthor() *{{.Name}}Query {
+	return cq.QueryAuthor()
+}
+
+// WithPost loads the post edge.
+func (cq *{{.Name}}Query) WithPost() *{{.Name}}Query {
+	return cq.QueryPost()
+}
+
+// WithReplies loads replies with their authors (recursive loading).
+func (cq *{{.Name}}Query) WithReplies(depth int) *{{.Name}}Query {
+	if depth <= 0 {
+		depth = 1
+	}
+	return cq.QueryReplies(func(rq *CommentQuery) {
+		rq.WithAuthor()
+		if depth > 1 {
+			rq.WithReplies(depth - 1)
+		}
+	})
+}
+
+// TopLevel filters to only top-level comments (no parent).
+func (cq *{{.Name}}Query) TopLevel() *{{.Name}}Query {
+	return cq.Where(comment.ParentIDIsNil())
+}
+
+// ByPost filters comments by post.
+func (cq *{{.Name}}Query) ByPost(postID uuid.UUID) *{{.Name}}Query {
+	return cq.Where(comment.HasPostWith(post.IDEQ(postID)))
+}
+
+// Recent orders by created_at descending.
+func (cq *{{.Name}}Query) Recent() *{{.Name}}Query {
+	return cq.Order(ent.Desc(comment.FieldCreatedAt))
+}
+{{- end }}
+
+{{- define "comment/mutation/extra" }}
+// {{.Name}}Mutation extensions
+
+// MarkEdited marks the comment as edited.
+func (cm *{{.Name}}Mutation) MarkEdited() *{{.Name}}Mutation {
+	cm.SetEdited(true)
+	return cm
+}
+
+// SetParent sets the parent comment for threading.
+func (cm *{{.Name}}Mutation) SetParent(parentID uuid.UUID) *{{.Name}}Mutation {
+	cm.SetParentID(parentID)
+	return cm
+}
+{{- end }}

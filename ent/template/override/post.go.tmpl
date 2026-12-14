@@ -1,0 +1,88 @@
+{{- /* Template override for Post entity */ -}}
+
+{{- define "post/query/extra" }}
+// {{.Name}}Query extensions
+
+// Published filters to only published posts.
+func (pq *{{.Name}}Query) Published() *{{.Name}}Query {
+	return pq.Where(post.Published(true))
+}
+
+// ByAuthor filters posts by author.
+func (pq *{{.Name}}Query) ByAuthor(authorID uuid.UUID) *{{.Name}}Query {
+	return pq.Where(post.HasAuthorWith(user.IDEQ(authorID)))
+}
+
+// WithAuthor loads the author edge.
+func (pq *{{.Name}}Query) WithAuthor() *{{.Name}}Query {
+	return pq.QueryAuthor()
+}
+
+// WithComments loads comments with their authors.
+func (pq *{{.Name}}Query) WithComments() *{{.Name}}Query {
+	return pq.QueryComments(func(cq *CommentQuery) {
+		cq.WithAuthor()
+	})
+}
+
+// Recent orders by published_at descending.
+func (pq *{{.Name}}Query) Recent() *{{.Name}}Query {
+	return pq.Order(ent.Desc(post.FieldPublishedAt))
+}
+
+// Popular orders by view_count descending.
+func (pq *{{.Name}}Query) Popular() *{{.Name}}Query {
+	return pq.Order(ent.Desc(post.FieldViewCount))
+}
+
+// ByTag filters posts containing a specific tag.
+func (pq *{{.Name}}Query) ByTag(tag string) *{{.Name}}Query {
+	return pq.Where(func(s *sql.Selector) {
+		s.Where(sqljson.Contains(s.C(post.FieldTags), tag))
+	})
+}
+
+// Visible filters by visibility.
+func (pq *{{.Name}}Query) Visible(visibility ...string) *{{.Name}}Query {
+	if len(visibility) == 0 {
+		visibility = []string{"public"}
+	}
+	return pq.Where(post.VisibilityIn(visibility...))
+}
+{{- end }}
+
+{{- define "post/mutation/extra" }}
+// {{.Name}}Mutation extensions
+
+// Publish sets published=true and published_at=now.
+func (pm *{{.Name}}Mutation) Publish() *{{.Name}}Mutation {
+	pm.SetPublished(true)
+	pm.SetPublishedAt(time.Now())
+	return pm
+}
+
+// Unpublish sets published=false and clears published_at.
+func (pm *{{.Name}}Mutation) Unpublish() *{{.Name}}Mutation {
+	pm.SetPublished(false)
+	pm.ClearPublishedAt()
+	return pm
+}
+
+// IncrementViewCount increments the view count.
+func (pm *{{.Name}}Mutation) IncrementViewCount() *{{.Name}}Mutation {
+	if v, exists := pm.ViewCount(); exists {
+		pm.SetViewCount(v + 1)
+	} else {
+		pm.SetViewCount(1)
+	}
+	return pm
+}
+
+// AddTag adds a tag to the post's tags array.
+func (pm *{{.Name}}Mutation) AddTag(tag string) *{{.Name}}Mutation {
+	tags := pm.Tags()
+	tags = append(tags, tag)
+	pm.SetTags(tags)
+	return pm
+}
+{{- end }}
