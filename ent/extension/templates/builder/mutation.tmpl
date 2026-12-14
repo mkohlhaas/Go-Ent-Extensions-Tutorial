@@ -1,0 +1,87 @@
+{{/*
+Custom mutation template with extra methods.
+This extends the default mutation template by adding custom methods.
+*/}}
+
+{{ define "mutation" }}
+{{ $pkg := base $.Config.Package }}
+
+{{ template "header" $ }}
+
+{{ with extend $ "Imports" $.SiblingImports }}
+	{{ template "import" . }}
+{{ end }}
+
+{{ $builder := $.MutationName }}
+{{ $receiver := $.MutationReceiver }}
+
+// {{ $builder }} is the mutation builder for {{ $.Name }} entities.
+type {{ $builder }} struct {
+	config
+	op			Op
+	{{- range $f := $.Fields }}
+		{{ $f.Name }}			{{ $f.Type }}
+		{{ $f.Name }}Set		bool
+	{{- end }}
+	{{- range $e := $.Edges }}
+		{{ $e.Name }}			{{ $e.Type }}
+		{{ $e.Name }}Set		bool
+	{{- end }}
+	// Intermediate fields for update operations.
+	{{- $tmpl := printf "dialect/%s/mutation/fields" $.Storage }}
+	{{- if hasTemplate $tmpl }}
+		{{- xtemplate $tmpl . }}
+	{{- end }}
+}
+
+// Reset resets all fields to their zero values.
+func ({{ $receiver }} *{{ $builder }}) Reset() {
+	{{- range $f := $.Fields }}
+		{{ $receiver }}.{{ $f.Name }} = {{ $f.Zero }}
+		{{ $receiver }}.{{ $f.Name }}Set = false
+	{{- end }}
+	{{- range $e := $.Edges }}
+		{{ $receiver }}.{{ $e.Name }} = nil
+		{{ $receiver }}.{{ $e.Name }}Set = false
+	{{- end }}
+	{{- $tmpl := printf "dialect/%s/mutation/fields" $.Storage }}
+	{{- if hasTemplate $tmpl }}
+		{{- xtemplate $tmpl . }}
+	{{- end }}
+}
+
+// Op returns the operation name.
+func ({{ $receiver }} *{{ $builder }}) Op() Op {
+	return {{ $receiver }}.op
+}
+
+// CUSTOM METHODS - Added by template override
+
+// WithSoftDelete sets the deleted_at field to now (soft delete).
+func ({{ $receiver }} *{{ $builder }}) WithSoftDelete() *{{ $builder }} {
+	{{ $receiver }}.SetDeletedAt(time.Now())
+	return {{ $receiver }}
+}
+
+// MarkAsActive sets status to active and clears deleted_at.
+func ({{ $receiver }} *{{ $builder }}) MarkAsActive() *{{ $builder }} {
+	{{ $receiver }}.SetStatus("active")
+	{{ $receiver }}.ClearDeletedAt()
+	return {{ $receiver }}
+}
+
+// MarkAsBanned sets status to banned.
+func ({{ $receiver }} *{{ $builder }}) MarkAsBanned() *{{ $builder }} {
+	{{ $receiver }}.SetStatus("banned")
+	return {{ $receiver }}
+}
+
+// SetExternalIDIfNotSet sets external_id only if not already set.
+func ({{ $receiver }} *{{ $builder }}) SetExternalIDIfNotSet(externalID string) *{{ $builder }} {
+	if !{{ $receiver }}.ExternalIDSet() {
+		{{ $receiver }}.SetExternalID(externalID)
+	}
+	return {{ $receiver }}
+}
+
+{{ end }}

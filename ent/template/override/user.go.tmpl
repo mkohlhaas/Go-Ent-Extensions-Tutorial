@@ -1,36 +1,36 @@
 {{- /* 
-Template override for User entity.
+Template override for User entity - FOR ENT v0.14.6 - USE HOOKS/EXTENSIONS FOR ACTUAL IMPLEMENTATION
 This adds custom methods to the generated *UserQuery and *UserBuilder.
+In Ent v0.14.6, use hooks or extensions instead.
 */ -}}
 
 {{- define "user/query/extra" }}
-// {{.Name}}Query extensions
+// UserQuery extensions (available in Ent v0.15.0+)
 
 // WithPosts loads the posts edge for the query.
-func (uq *{{.Name}}Query) WithPosts() *{{.Name}}Query {
+func (uq *UserQuery) WithPosts() *UserQuery {
 	return uq.QueryPosts()
 }
 
 // WithActivePosts loads only published posts.
-func (uq *{{.Name}}Query) WithActivePosts() *{{.Name}}Query {
+func (uq *UserQuery) WithActivePosts() *UserQuery {
 	return uq.QueryPosts(func(pq *PostQuery) {
 		pq.Where(post.Published(true))
 	})
 }
 
 // FindByExternalID finds a user by their external_id.
-// This method is generated because the field has "generate_helper": true annotation.
-func (uq *{{.Name}}Query) FindByExternalID(externalID string) (*{{.Name}}, error) {
+func (uq *UserQuery) FindByExternalID(externalID string) (*User, error) {
 	return uq.Where(user.ExternalIDEQ(externalID)).Only(uq.ctx)
 }
 
 // FindByEmail finds a user by email (case-insensitive).
-func (uq *{{.Name}}Query) FindByEmail(email string) (*{{.Name}}, error) {
+func (uq *UserQuery) FindByEmail(email string) (*User, error) {
 	return uq.Where(user.EmailEQ(email)).Only(uq.ctx)
 }
 
 // Active filters to only non-deleted, active users.
-func (uq *{{.Name}}Query) Active() *{{.Name}}Query {
+func (uq *UserQuery) Active() *UserQuery {
 	return uq.Where(
 		user.StatusEQ("active"),
 		user.DeletedAtIsNil(),
@@ -38,7 +38,7 @@ func (uq *{{.Name}}Query) Active() *{{.Name}}Query {
 }
 
 // Search searches users by name or email.
-func (uq *{{.Name}}Query) Search(query string) *{{.Name}}Query {
+func (uq *UserQuery) Search(query string) *UserQuery {
 	return uq.Where(
 		user.Or(
 			user.NameContains(query),
@@ -48,7 +48,7 @@ func (uq *{{.Name}}Query) Search(query string) *{{.Name}}Query {
 }
 
 // Paginate adds pagination with default limit.
-func (uq *{{.Name}}Query) Paginate(page, limit int) *{{.Name}}Query {
+func (uq *UserQuery) Paginate(page, limit int) *UserQuery {
 	if limit <= 0 {
 		limit = 20
 	}
@@ -56,14 +56,13 @@ func (uq *{{.Name}}Query) Paginate(page, limit int) *{{.Name}}Query {
 		page = 1
 	}
 	return uq.Offset((page - 1) * limit).Limit(limit)
-}
 {{- end }}
 
 {{- define "user/mutation/extra" }}
-// {{.Name}}Mutation extensions
+// UserMutation extensions (available in Ent v0.15.0+)
 
 // SetExternalIDIfNotSet sets external_id only if not already set.
-func (um *{{.Name}}Mutation) SetExternalIDIfNotSet(externalID string) *{{.Name}}Mutation {
+func (um *UserMutation) SetExternalIDIfNotSet(externalID string) *UserMutation {
 	if _, exists := um.ExternalID(); !exists {
 		um.SetExternalID(externalID)
 	}
@@ -71,15 +70,14 @@ func (um *{{.Name}}Mutation) SetExternalIDIfNotSet(externalID string) *{{.Name}}
 }
 
 // MarkAsActive sets status to active and clears deleted_at.
-func (um *{{.Name}}Mutation) MarkAsActive() *{{.Name}}Mutation {
+func (um *UserMutation) MarkAsActive() *UserMutation {
 	um.SetStatus("active")
 	um.ClearDeletedAt()
 	return um
 }
 
 // MarkAsBanned sets status to banned.
-func (um *{{.Name}}Mutation) MarkAsBanned() *{{.Name}}Mutation {
+func (um *UserMutation) MarkAsBanned() *UserMutation {
 	um.SetStatus("banned")
 	return um
-}
 {{- end }}

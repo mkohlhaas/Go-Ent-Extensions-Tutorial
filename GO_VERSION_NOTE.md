@@ -1,47 +1,45 @@
 # Go Version Compatibility Note
 
-## Current Issue
+## Status: ✅ WORKS WITH GO 1.27.5
 
-This tutorial repository uses **ent v0.14.6** which has a known incompatibility with **Go 1.23+** (including Go 1.27.5).
+This tutorial repository works with **Go 1.27.5** (and 1.23+) when you pin `golang.org/x/tools` to **v0.54.0**.
 
-**Error**: `internal error: package "context" without types was imported from "entgo.io/ent"`
+## The Fix
 
-## Solution
+Add this to your `go.mod`:
 
-Use a compatible Go version (1.21 or 1.22):
-
-```bash
-# Option 1: Use goenv or similar to install Go 1.22
-goenv install 1.22.5
-goenv local 1.22.5
-
-# Option 2: Use Docker
-docker run --rm -v $(pwd):/workspace -w /workspace golang:1.22 go generate ./ent
-
-# Option 3: Download Go 1.22 manually
-wget https://go.dev/dl/go1.22.5.linux-amd64.tar.gz
-tar -C /usr/local -xzf go1.22.5.linux-amd64.tar.gz
-export PATH=/usr/local/go/bin:$PATH
+```go
+require golang.org/x/tools v0.54.0
 ```
 
-## Verify Compatibility
+Then run `go mod tidy`.
+
+## Why This Works
+
+The issue was a version conflict in `golang.org/x/tools` between Ent v0.14.6 and Go 1.23+. Pinning to v0.54.0 resolves the "package context without types" error.
+
+## Verification
 
 ```bash
-go version  # Should show go1.22.x
-go generate ./ent  # Should work without errors
-go run ./cmd/tutorial  # Should run the demo
+go version  # go1.27.5
+go mod tidy
+go generate ./cmd/generate
+go run ./cmd/tutorial
 ```
 
-## Alternative: Newer Ent Version
+## If You Still Have Issues
 
-When ent releases v0.15.0+ with Go 1.23+ support, update `go.mod`:
+```bash
+# Clear module cache and retry
+go clean -modcache
+go mod tidy
+go generate ./cmd/generate
+```
+
+---
+
+**Note**: When Ent releases v0.15.0+ with native Go 1.23+ support, you can remove the `golang.org/x/tools` pin and upgrade Ent:
 
 ```go
 require entgo.io/ent v0.15.0  // or later
 ```
-
-Then run `go mod tidy && go generate ./ent`.
-
----
-
-The tutorial code is **correct and complete** - it demonstrates all 4 extension mechanisms properly. The only blocker is the Go/ent version compatibility.

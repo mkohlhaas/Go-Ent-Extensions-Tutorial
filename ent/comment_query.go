@@ -31,7 +31,6 @@ type CommentQuery struct {
 	withParent  *CommentQuery
 	withReplies *CommentQuery
 	withFKs     bool
-	modifiers   []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -353,9 +352,8 @@ func (_q *CommentQuery) Clone() *CommentQuery {
 		withParent:  _q.withParent.Clone(),
 		withReplies: _q.withReplies.Clone(),
 		// clone intermediate query.
-		sql:       _q.sql.Clone(),
-		path:      _q.path,
-		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
+		sql:  _q.sql.Clone(),
+		path: _q.path,
 	}
 }
 
@@ -503,9 +501,6 @@ func (_q *CommentQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Comm
 		nodes = append(nodes, node)
 		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
-	}
-	if len(_q.modifiers) > 0 {
-		_spec.Modifiers = _q.modifiers
 	}
 	for i := range hooks {
 		hooks[i](ctx, _spec)
@@ -674,9 +669,6 @@ func (_q *CommentQuery) loadReplies(ctx context.Context, query *CommentQuery, no
 
 func (_q *CommentQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
-	if len(_q.modifiers) > 0 {
-		_spec.Modifiers = _q.modifiers
-	}
 	_spec.Node.Columns = _q.ctx.Fields
 	if len(_q.ctx.Fields) > 0 {
 		_spec.Unique = _q.ctx.Unique != nil && *_q.ctx.Unique
@@ -739,9 +731,6 @@ func (_q *CommentQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	if _q.ctx.Unique != nil && *_q.ctx.Unique {
 		selector.Distinct()
 	}
-	for _, m := range _q.modifiers {
-		m(selector)
-	}
 	for _, p := range _q.predicates {
 		p(selector)
 	}
@@ -757,12 +746,6 @@ func (_q *CommentQuery) sqlQuery(ctx context.Context) *sql.Selector {
 		selector.Limit(*limit)
 	}
 	return selector
-}
-
-// Modify adds a query modifier for attaching custom logic to queries.
-func (_q *CommentQuery) Modify(modifiers ...func(s *sql.Selector)) *CommentSelect {
-	_q.modifiers = append(_q.modifiers, modifiers...)
-	return _q.Select()
 }
 
 // CommentGroupBy is the group-by builder for Comment entities.
@@ -855,8 +838,24 @@ func (_s *CommentSelect) sqlScan(ctx context.Context, root *CommentQuery, v any)
 	return sql.ScanSlice(rows, v)
 }
 
-// Modify adds a query modifier for attaching custom logic to queries.
-func (_s *CommentSelect) Modify(modifiers ...func(s *sql.Selector)) *CommentSelect {
-	_s.modifiers = append(_s.modifiers, modifiers...)
-	return _s
+// CUSTOM METHODS - Added by template override
+
+// WithSoftDelete includes soft-deleted records in the query.
+func (_q *CommentQuery) WithSoftDelete() *CommentQuery {
+	return _q.Where(comment.Not(comment.DeletedAtIsNil()))
 }
+
+// Active filters to only active (non-deleted, status=active) records.
+
+// Paginate adds pagination with default limit.
+func (_q *CommentQuery) Paginate(page, limit int) *CommentQuery {
+	if limit <= 0 {
+		limit = 20
+	}
+	if page < 1 {
+		page = 1
+	}
+	return _q.Offset((page - 1) * limit).Limit(limit)
+}
+
+// Search searches by name field if it exists.

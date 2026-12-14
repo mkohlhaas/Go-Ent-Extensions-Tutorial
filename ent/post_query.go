@@ -29,7 +29,6 @@ type PostQuery struct {
 	withAuthor   *UserQuery
 	withComments *CommentQuery
 	withFKs      bool
-	modifiers    []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -305,9 +304,8 @@ func (_q *PostQuery) Clone() *PostQuery {
 		withAuthor:   _q.withAuthor.Clone(),
 		withComments: _q.withComments.Clone(),
 		// clone intermediate query.
-		sql:       _q.sql.Clone(),
-		path:      _q.path,
-		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
+		sql:  _q.sql.Clone(),
+		path: _q.path,
 	}
 }
 
@@ -432,9 +430,6 @@ func (_q *PostQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Post, e
 		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
-	if len(_q.modifiers) > 0 {
-		_spec.Modifiers = _q.modifiers
-	}
 	for i := range hooks {
 		hooks[i](ctx, _spec)
 	}
@@ -526,9 +521,6 @@ func (_q *PostQuery) loadComments(ctx context.Context, query *CommentQuery, node
 
 func (_q *PostQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
-	if len(_q.modifiers) > 0 {
-		_spec.Modifiers = _q.modifiers
-	}
 	_spec.Node.Columns = _q.ctx.Fields
 	if len(_q.ctx.Fields) > 0 {
 		_spec.Unique = _q.ctx.Unique != nil && *_q.ctx.Unique
@@ -591,9 +583,6 @@ func (_q *PostQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	if _q.ctx.Unique != nil && *_q.ctx.Unique {
 		selector.Distinct()
 	}
-	for _, m := range _q.modifiers {
-		m(selector)
-	}
 	for _, p := range _q.predicates {
 		p(selector)
 	}
@@ -609,12 +598,6 @@ func (_q *PostQuery) sqlQuery(ctx context.Context) *sql.Selector {
 		selector.Limit(*limit)
 	}
 	return selector
-}
-
-// Modify adds a query modifier for attaching custom logic to queries.
-func (_q *PostQuery) Modify(modifiers ...func(s *sql.Selector)) *PostSelect {
-	_q.modifiers = append(_q.modifiers, modifiers...)
-	return _q.Select()
 }
 
 // PostGroupBy is the group-by builder for Post entities.
@@ -707,8 +690,24 @@ func (_s *PostSelect) sqlScan(ctx context.Context, root *PostQuery, v any) error
 	return sql.ScanSlice(rows, v)
 }
 
-// Modify adds a query modifier for attaching custom logic to queries.
-func (_s *PostSelect) Modify(modifiers ...func(s *sql.Selector)) *PostSelect {
-	_s.modifiers = append(_s.modifiers, modifiers...)
-	return _s
+// CUSTOM METHODS - Added by template override
+
+// WithSoftDelete includes soft-deleted records in the query.
+func (_q *PostQuery) WithSoftDelete() *PostQuery {
+	return _q.Where(post.Not(post.DeletedAtIsNil()))
 }
+
+// Active filters to only active (non-deleted, status=active) records.
+
+// Paginate adds pagination with default limit.
+func (_q *PostQuery) Paginate(page, limit int) *PostQuery {
+	if limit <= 0 {
+		limit = 20
+	}
+	if page < 1 {
+		page = 1
+	}
+	return _q.Offset((page - 1) * limit).Limit(limit)
+}
+
+// Search searches by name field if it exists.

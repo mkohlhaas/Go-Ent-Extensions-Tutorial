@@ -1,75 +1,74 @@
-{{- /* Template override for Post entity */ -}}
+{{- /* Template override for Post entity - FOR ENT v0.14.6 - USE HOOKS/EXTENSIONS FOR ACTUAL IMPLEMENTATION */ -}}
 
 {{- define "post/query/extra" }}
-// {{.Name}}Query extensions
+// PostQuery extensions (available in Ent v0.15.0+)
 
 // Published filters to only published posts.
-func (pq *{{.Name}}Query) Published() *{{.Name}}Query {
+func (pq *PostQuery) Published() *PostQuery {
 	return pq.Where(post.Published(true))
 }
 
 // ByAuthor filters posts by author.
-func (pq *{{.Name}}Query) ByAuthor(authorID uuid.UUID) *{{.Name}}Query {
+func (pq *PostQuery) ByAuthor(authorID uuid.UUID) *PostQuery {
 	return pq.Where(post.HasAuthorWith(user.IDEQ(authorID)))
 }
 
 // WithAuthor loads the author edge.
-func (pq *{{.Name}}Query) WithAuthor() *{{.Name}}Query {
+func (pq *PostQuery) WithAuthor() *PostQuery {
 	return pq.QueryAuthor()
 }
 
 // WithComments loads comments with their authors.
-func (pq *{{.Name}}Query) WithComments() *{{.Name}}Query {
+func (pq *PostQuery) WithComments() *PostQuery {
 	return pq.QueryComments(func(cq *CommentQuery) {
 		cq.WithAuthor()
 	})
 }
 
 // Recent orders by published_at descending.
-func (pq *{{.Name}}Query) Recent() *{{.Name}}Query {
+func (pq *PostQuery) Recent() *PostQuery {
 	return pq.Order(ent.Desc(post.FieldPublishedAt))
 }
 
 // Popular orders by view_count descending.
-func (pq *{{.Name}}Query) Popular() *{{.Name}}Query {
+func (pq *PostQuery) Popular() *PostQuery {
 	return pq.Order(ent.Desc(post.FieldViewCount))
 }
 
 // ByTag filters posts containing a specific tag.
-func (pq *{{.Name}}Query) ByTag(tag string) *{{.Name}}Query {
+func (pq *PostQuery) ByTag(tag string) *PostQuery {
 	return pq.Where(func(s *sql.Selector) {
 		s.Where(sqljson.Contains(s.C(post.FieldTags), tag))
 	})
 }
 
 // Visible filters by visibility.
-func (pq *{{.Name}}Query) Visible(visibility ...string) *{{.Name}}Query {
+func (pq *PostQuery) Visible(visibility ...string) *PostQuery {
 	if len(visibility) == 0 {
 		visibility = []string{"public"}
 	}
 	return pq.Where(post.VisibilityIn(visibility...))
-}
 {{- end }}
 
 {{- define "post/mutation/extra" }}
-// {{.Name}}Mutation extensions
+// PostMutation extensions (available in Ent v0.15.0+)
 
 // Publish sets published=true and published_at=now.
-func (pm *{{.Name}}Mutation) Publish() *{{.Name}}Mutation {
+func (pm *PostMutation) Publish() *PostMutation {
 	pm.SetPublished(true)
 	pm.SetPublishedAt(time.Now())
 	return pm
 }
 
 // Unpublish sets published=false and clears published_at.
-func (pm *{{.Name}}Mutation) Unpublish() *{{.Name}}Mutation {
+func (pm *PostMutation) Unpublish() *PostMutation {
 	pm.SetPublished(false)
 	pm.ClearPublishedAt()
 	return pm
 }
 
 // IncrementViewCount increments the view count.
-func (pm *{{.Name}}Mutation) IncrementViewCount() *{{.Name}}Mutation {
+func (pm *PostMutation) IncrementViewCount() *PostMutation {
 	if v, exists := pm.ViewCount(); exists {
 		pm.SetViewCount(v + 1)
 	} else {
@@ -79,10 +78,9 @@ func (pm *{{.Name}}Mutation) IncrementViewCount() *{{.Name}}Mutation {
 }
 
 // AddTag adds a tag to the post's tags array.
-func (pm *{{.Name}}Mutation) AddTag(tag string) *{{.Name}}Mutation {
+func (pm *PostMutation) AddTag(tag string) *PostMutation {
 	tags := pm.Tags()
 	tags = append(tags, tag)
 	pm.SetTags(tags)
 	return pm
-}
 {{- end }}

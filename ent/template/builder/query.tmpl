@@ -1,0 +1,305 @@
+{{/*
+Custom query template with extra methods.
+This extends the default query template by adding custom methods.
+*/}}
+
+{{ define "query" }}
+{{ $pkg := base $.Config.Package }}
+
+{{ template "header" $ }}
+
+{{ with extend $ "Imports" $.SiblingImports }}
+	{{ template "import" . }}
+{{ end }}
+
+{{ $builder := $.QueryName }}
+{{ $receiver := $.QueryReceiver }}
+
+// {{ $builder }} is the builder for querying {{ $.Name }} entities.
+type {{ $builder }} struct {
+	config
+	ctx			*QueryContext
+	order		[]{{ $.Package }}.OrderOption
+	inters		[]Interceptor
+	predicates 	[]predicate.{{ $.Name }}
+	{{- /* Eager loading fields. */}}
+	{{- range $e := $.Edges }}
+		{{ $e.EagerLoadField }} *{{ $e.Type.QueryName }}
+	{{- end }}
+	{{- /* Additional fields to add to the builder. */}}
+	{{- $tmpl := printf "dialect/%s/query/fields" $.Storage }}
+	{{- if hasTemplate $tmpl }}
+		{{- xtemplate $tmpl . }}
+	{{- end }}
+	// intermediate query (i.e. traversal path).
+	{{ $.Storage }} {{ $.Storage.Builder }}
+	path func(context.Context) ({{ $.Storage.Builder }}, error)
+}
+
+// Where adds a new predicate for the {{ $builder }} builder.
+func ({{ $receiver }} *{{ $builder }}) Where(ps ...predicate.{{ $.Name }}) *{{ $builder }} {
+	{{ $receiver}}.predicates = append({{ $receiver }}.predicates, ps...)
+	return {{ $receiver }}
+}
+
+// Limit the number of records to be returned by this query.
+func ({{ $receiver }} *{{ $builder }}) Limit(limit int) *{{ $builder }} {
+	{{ $receiver }}.ctx.Limit = &limit
+	return {{ $receiver }}
+}
+
+// Offset to start from.
+func ({{ $receiver }} *{{ $builder }}) Offset(offset int) *{{ $builder }} {
+	{{ $receiver }}.ctx.Offset = &offset
+	return {{ $receiver }}
+}
+
+// Unique configures the query builder to filter duplicate records on query.
+func ({{ $receiver }} *{{ $builder }}) Unique(unique bool) *{{ $builder }} {
+	{{ $receiver }}.ctx.Unique = &unique
+	return {{ $receiver }}
+}
+
+// Order specifies how the records should be ordered.
+func ({{ $receiver }} *{{ $builder }}) Order(o ...{{ $.Package }}.OrderOption) *{{ $builder }} {
+	{{ $receiver }}.order = append({{ $receiver }}.order, o...)
+	return {{ $receiver }}
+}
+
+{{/* this code has similarity with edge queries in client.tmpl */}}
+{{ range $e := $.Edges }}
+	{{ $edge_builder := print $e.Type.QueryName }}
+	// Query{{ pascal $e.Name }} chains the current query on the "{{ $e.Name }}" edge.
+	func ({{ $receiver }} *{{ $builder }}) Query{{ pascal $e.Name }}() *{{ $edge_builder }} {
+		query := (&{{ $e.Type.ClientName }}{config: {{ $receiver }}.config}).Query()
+		query.path = func(ctx context.Context) (fromU {{ $.Storage.Builder }}, err error) {
+			if err := {{ $receiver }}.prepareQuery(ctx); err != nil {
+				return nil, err
+			}
+			{{- with extend $ "Receiver" $receiver "Edge" $e "Ident" "fromU" -}}
+				{{ $tmpl := printf "dialect/%s/query/path" $.Storage }}
+				{{- xtemplate $tmpl . }}
+			{{- end -}}
+			return fromU, nil
+		}
+		return query
+	}
+{{ end }}
+
+// First returns the first {{ $.Name }} entity from the query.
+// Returns a *NotFoundError when no {{ $.Name }} was found.
+func ({{ $receiver }} *{{ $builder }}) First(ctx context.Context) (*{{ $.Name }}, error) {
+	nodes, err := {{ $receiver }}.Limit(1).All(setContextOp(ctx, {{ $receiver }}.ctx, ent.OpQueryFirst))
+	if err != nil {
+		return nil, err
+	}
+	if len(nodes) == 0 {
+		return nil, &NotFoundError{ {{ $.Package }}.Label}
+	}
+	return nodes[0], nil
+}
+
+// FirstX is like First, but panics if an error occurs.
+func ({{ $receiver }} *{{ $builder }}) FirstX(ctx context.Context) *{{ $.Name }} {
+	node, err := {{ $receiver }}.First(ctx)
+	if err != nil && !IsNotFound(err) {
+		panic(err)
+	}
+	return node
+}
+
+{{ if $.HasOneFieldID }}
+	// FirstID returns the first {{ $.Name }} ID from the query.
+	// Returns a *NotFoundError when no {{ $.Name }} ID was found.
+	func ({{ $receiver }} *{{ $builder }}) FirstID(ctx context.Context) (id {{ $.ID.Type }}, err error) {
+		var ids []{{ $.ID.Type }}
+		if ids, err = {{ $receiver }}.Limit(1).IDs(setContextOp(ctx, {{ $receiver }}.ctx, ent.OpQueryFirstID)); err != nil {
+			return
+		}
+		if len(ids) == 0 {
+			err = &NotFoundError{ {{ $.Package }}.Label}
+			return
+		}
+		return ids[0], nil
+	}
+
+	// FirstIDX is like FirstID, but panics if an error occurs.
+	func ({{ $receiver }} *{{ $builder }}) FirstIDX(ctx context.Context) {{ $.ID.Type }} {
+		id, err := {{ $receiver }}.FirstID(ctx)
+		if err != nil && !IsNotFound(err) {
+			panic(err)
+		}
+		return id
+	}
+{{ end }}
+
+// Only returns a single {{ $.Name }} entity found by the query, ensuring it only returns one.
+// Returns a *NotSingularError when more than one {{ $.Name }} entity is found.
+// Returns a *NotFoundError when no {{ $.Name }} entities are found.
+func ({{ $receiver }} *{{ $builder }}) Only(ctx context.Context) (*{{ $.Name }}, error) {
+	nodes, err := {{ $receiver }}.Limit(2).All(setContextOp(ctx, {{ $receiver }}.ctx, ent.OpQueryOnly))
+	if err != nil {
+		return nil, err
+	}
+	switch len(nodes) {
+	case 1:
+		return nodes[0], nil
+	case 0:
+		return nil, &NotFoundError{ {{ $.Package }}.Label}
+	default:
+		return nil, &NotSingularError{ {{ $.Package }}.Label}
+	}
+}
+
+// OnlyX is like Only, but panics if an error occurs.
+func ({{ $receiver }} *{{ $builder }}) OnlyX(ctx context.Context) *{{ $.Name }} {
+	node, err := {{ $receiver }}.Only(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return node
+}
+
+// All executes the query and returns a list of {{ $.Name }}s.
+func ({{ $receiver }} *{{ $builder }}) All(ctx context.Context) ([]*{{ $.Name }}, error) {
+	ctx = setContextOp(ctx, {{ $receiver }}.ctx, ent.OpQueryAll)
+	if err := {{ $receiver }}.prepareQuery(ctx); err != nil {
+		return nil, err
+	}
+	qr := querierAll[[]*{{ $.Name }}, *{{ $.Name }}]()
+	return {{ $receiver }}.sqlAll(ctx, qr)
+}
+
+// AllX is like All, but panics if an error occurs.
+func ({{ $receiver }} *{{ $builder }}) AllX(ctx context.Context) []*{{ $.Name }} {
+	nodes, err := {{ $receiver }}.All(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return nodes
+}
+
+// Count returns the count of the given query.
+func ({{ $receiver }} *{{ $builder }}) Count(ctx context.Context) (int, error) {
+	ctx = setContextOp(ctx, {{ $receiver }}.ctx, ent.OpQueryCount)
+	if err := {{ $receiver }}.prepareQuery(ctx); err != nil {
+		return 0, err
+	}
+	return {{ $receiver }}.sqlCount(ctx)
+}
+
+// CountX is like Count, but panics if an error occurs.
+func ({{ $receiver }} *{{ $builder }}) CountX(ctx context.Context) int {
+	count, err := {{ $receiver }}.Count(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return count
+}
+
+// Exist returns true if the query has elements in the graph.
+func ({{ $receiver }} *{{ $builder }}) Exist(ctx context.Context) (bool, error) {
+	ctx = setContextOp(ctx, {{ $receiver }}.ctx, ent.OpQueryExist)
+	switch _, err := {{ $receiver }}.FirstID(ctx); {
+	case IsNotFound(err):
+		return false, nil
+	case err != nil:
+		return false, err
+	default:
+		return true, nil
+	}
+}
+
+// ExistX is like Exist, but panics if an error occurs.
+func ({{ $receiver }} *{{ $builder }}) ExistX(ctx context.Context) bool {
+	exist, err := {{ $receiver }}.Exist(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return exist
+}
+
+// Clone returns a duplicate of the {{ $builder }} builder, including all associated steps.
+func ({{ $receiver }} *{{ $builder }}) Clone() *{{ $builder }} {
+	if {{ $receiver }} == nil {
+		return nil
+	}
+	return &{{ $builder }}{
+		config:      {{ $receiver }}.config,
+		ctx:         {{ $receiver }}.ctx.Clone(),
+		order:       append([]{{ $.Package }}.OrderOption(nil), {{ $receiver }}.order...),
+		inters:      append([]Interceptor(nil), {{ $receiver }}.inters...),
+		predicates:  append([]predicate.{{ $.Name }}(nil), {{ $receiver }}.predicates...),
+		{{- range $e := $.Edges }}
+			{{ $e.EagerLoadField }}: {{ $receiver }}.{{ $e.EagerLoadField }}.Clone(),
+		{{- end }}
+	}
+}
+
+// GroupBy is used to group results by one or more fields.
+// GroupBy is often used with aggregate functions.
+// {{ if $.HasOneFieldID }}
+// Example: count by group
+//	client.{{ $.Name }}.Query().
+//		GroupBy({{ $.Name }}.Field{{ pascal $.ID.Name }}).
+//		Count(ctx)
+// {{ end }}
+func ({{ $receiver }} *{{ $builder }}) GroupBy(field string, fields ...string) *{{ $builder }} {{ $.Name }}GroupBy {
+	{{ $receiver }}.ctx.Fields = append([]string{field}, fields...)
+	return &{{ $.Name }}GroupBy{ {{ $builder }}: {{ $receiver }} }
+}
+
+// Select allows selecting one or more fields (columns) of the returned entities.
+// The selection is implemented by running a DISTINCT ON query with the selected fields.
+func ({{ $receiver }} *{{ $builder }}) Select(fields ...string) *{{ $builder }} {{ $.Name }}Select {
+	{{ $receiver }}.ctx.Select = fields
+	return &{{ $.Name }}Select{ {{ $builder }}: {{ $receiver }} }
+}
+
+// CUSTOM METHODS - Added by template override
+
+// WithSoftDelete includes soft-deleted records in the query.
+func ({{ $receiver }} *{{ $builder }}) WithSoftDelete() *{{ $builder }} {
+	return {{ $receiver }}.Where({{ $.Package }}.Not({{ $.Package }}.{{ upper $.Name }}DeletedAtIsNotNil()))
+}
+
+// Active filters to only active (non-deleted, status=active) records.
+func ({{ $receiver }} *{{ $builder }}) Active() *{{ $builder }} {
+	return {{ $receiver }}.Where(
+		{{ $.Package }}.{{ upper $.Name }}StatusEQ("active"),
+		{{ $.Package }}.Not({{ $.Package }}.{{ upper $.Name }}DeletedAtIsNotNil()),
+	)
+}
+
+// Paginate adds pagination with default limit.
+func ({{ $receiver }} *{{ $builder }}) Paginate(page, limit int) *{{ $builder }} {
+	if limit <= 0 {
+		limit = 20
+	}
+	if page < 1 {
+		page = 1
+	}
+	return {{ $receiver }}.Offset((page - 1) * limit).Limit(limit)
+}
+
+// Search searches by name and email fields if they exist.
+{{ if hasField $.Fields "name" }}
+{{ if hasField $.Fields "email" }}
+func ({{ $receiver }} *{{ $builder }}) Search(query string) *{{ $builder }} {
+	return {{ $receiver }}.Where(
+		{{ $.Package }}.Or(
+			{{ $.Package }}.{{ upper $.Name }}NameContains(query),
+			{{ $.Package }}.{{ upper $.Name }}EmailContains(query),
+		),
+	)
+}
+{{ else }}
+func ({{ $receiver }} *{{ $builder }}) Search(query string) *{{ $builder }} {
+	return {{ $receiver }}.Where(
+		{{ $.Package }}.{{ upper $.Name }}NameContains(query),
+	)
+}
+{{ end }}
+{{ end }}
+
+{{ end }}

@@ -10,6 +10,7 @@ func Extensions() []entc.Extension {
 	return []entc.Extension{
 		NewAnnotationExtension(),
 		NewGraphExtension(),
+		NewTemplateExtension(),
 		// Add more extensions here as needed
 	}
 }
