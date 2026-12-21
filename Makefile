@@ -39,7 +39,7 @@ lint: ## Run golangci-lint if installed
 clean: ## Clean Go build/test cache
 	$(GO) clean -cache
 
-clean-all: clean ## Remove all Ent-generated code under ent/ (keeps schema/, mixin/, extension/, template/)
+clean-ent: ## Remove only Ent-generated code under ent/ (keeps schema/, mixin/, extension/, template/)
 	@find ent -type f \
 		! -path 'ent/schema/*' \
 		! -path 'ent/mixin/*' \
@@ -48,5 +48,7 @@ clean-all: clean ## Remove all Ent-generated code under ent/ (keeps schema/, mix
 		-delete
 	@find ent -type d -empty -delete
 	@echo "Ent generated files removed. Run 'make generate' to restore."
+
+clean-all: clean clean-ent ## Clean Go cache and all Ent-generated code
 
 ci: fmt vet test ## CI checks: format, vet, test
