@@ -264,6 +264,41 @@ go run ./cmd/generate
 go run ./cmd/tutorial
 ```
 
+### Using the Makefile
+
+A `Makefile` is provided to automate common tasks:
+
+```bash
+# See all available targets
+make help
+
+# Install deps, run codegen, build, and test (default target)
+make
+
+# Install dependencies
+make deps
+
+# Run Ent codegen with all 4 extensions (mixins, templates, annotations, entc.Extensions)
+make generate
+
+# Regenerate code, then run the tutorial demo
+make run
+
+# Build, test, vet
+make build
+make test
+make vet
+
+# Format Go source
+make fmt
+
+# Clean build cache
+make clean
+
+# Remove all Ent-generated code under ent/ (keeps schema/, mixin/, extension/, template/)
+make clean-all
+```
+
 **Expected Output**:
 ```
 === Ent Extensions Tutorial ===
