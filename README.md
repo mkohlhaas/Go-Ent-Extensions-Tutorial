@@ -13,6 +13,74 @@ A comprehensive tutorial repository demonstrating all 4 extension mechanisms in 
 
 ---
 
+## Schema Diagram
+
+The tutorial defines three core entities — `User`, `Post`, and `Comment` — each composed of the `UUIDMixin`, `TimeMixin`, and `SoftDeleteMixin` mixins.
+
+```mermaid
+erDiagram
+    %% Core entities
+    User ||--o{ Post : authors
+    User ||--o{ Comment : authors
+    Post ||--o{ Comment : has
+    %% Self-referencing relationships
+    User ||--o{ User : follows
+    Comment ||--o{ Comment : replies_to
+
+    %% Fields inherited from mixins are shown on each entity for clarity.
+    %% Mixins applied to every entity: UUIDMixin (id), TimeMixin (created_at, updated_at),
+    %% SoftDeleteMixin (deleted_at).
+
+    User {
+        uuid id PK "Globally unique identifier"
+        string email UK "User's email address"
+        string name "User's display name"
+        string bio "User's biography"
+        int age "User's age"
+        json metadata "Flexible metadata storage"
+        enum status "Account status"
+        string external_id UK "External system identifier"
+        datetime created_at "Timestamp when the record was created"
+        datetime updated_at "Timestamp when the record was last updated"
+        datetime deleted_at "Timestamp when the record was soft-deleted"
+    }
+
+    Post {
+        uuid id PK "Globally unique identifier"
+        string title
+        text content
+        bool published
+        datetime published_at
+        int view_count
+        json tags
+        enum visibility
+        datetime created_at "Timestamp when the record was created"
+        datetime updated_at "Timestamp when the record was last updated"
+        datetime deleted_at "Timestamp when the record was soft-deleted"
+    }
+
+    Comment {
+        uuid id PK "Globally unique identifier"
+        text content
+        bool edited
+        datetime created_at "Timestamp when the record was created"
+        datetime updated_at "Timestamp when the record was last updated"
+        datetime deleted_at "Timestamp when the record was soft-deleted"
+    }
+```
+
+### Relationships
+
+| Relationship | Cardinality | Description |
+|--------------|-------------|-------------|
+| `User` → `Post` | 1:N | A user authors many posts |
+| `User` → `Comment` | 1:N | A user writes many comments |
+| `Post` → `Comment` | 1:N | A post has many comments |
+| `User` → `User` | 1:N | A user follows many users (followers/following) |
+| `Comment` → `Comment` | 1:N | A comment has many replies (threaded) |
+
+---
+
 ## Quick Start
 
 ```bash
