@@ -169,19 +169,6 @@ In `cmd/generate/main.go`:
 entc.Extensions(extension.Extensions()...)  // Includes TemplateExtension
 ```
 
-### Template Override Pattern (for newer Ent versions)
-
-The `ent/template/override/` directory contains reference examples showing the `query/extra` and `mutation/extra` block pattern used in Ent v0.15+:
-
-```
-ent/template/override/
-├── user.go.tmpl      # Reference: UserQuery + UserMutation extensions
-├── post.go.tmpl      # Reference: PostQuery + PostMutation extensions
-└── comment.go.tmpl   # Reference: CommentQuery + CommentMutation extensions
-```
-
----
-
 ## 3. Annotations (Schema Files)
 
 **Purpose**: Attach metadata to schemas, fields, and edges for codegen consumption.
@@ -312,7 +299,7 @@ ent-extensions-tutorial/
 │   │   │   ├── query.tmpl          # Custom query methods (WithSoftDelete, Active, Search, Paginate)
 │   │   │   └── mutation.tmpl       # Custom mutation methods
 │   │   └── extensions.go            # Extension registry
-│   ├── template/            # Reference template overrides (v0.15+ pattern, not registered)
+│   ├── template/            # Reference template overrides (not registered)
 │   │   └── override/
 │   │       ├── user.go.tmpl
 │   │       ├── post.go.tmpl
