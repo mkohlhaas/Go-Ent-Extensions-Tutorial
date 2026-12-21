@@ -4,12 +4,12 @@ package ent
 
 import (
 	"context"
+	"ent-extensions-tutorial/ent/post"
+	"ent-extensions-tutorial/ent/predicate"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"ent-extensions-tutorial/ent/post"
-	"ent-extensions-tutorial/ent/predicate"
 )
 
 // PostDelete is the builder for deleting a Post entity.

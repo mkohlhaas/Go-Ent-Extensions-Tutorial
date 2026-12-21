@@ -4,6 +4,10 @@ package ent
 
 import (
 	"context"
+	"ent-extensions-tutorial/ent/comment"
+	"ent-extensions-tutorial/ent/post"
+	"ent-extensions-tutorial/ent/predicate"
+	"ent-extensions-tutorial/ent/user"
 	"errors"
 	"fmt"
 	"time"
@@ -12,10 +16,6 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
-	"ent-extensions-tutorial/ent/comment"
-	"ent-extensions-tutorial/ent/post"
-	"ent-extensions-tutorial/ent/predicate"
-	"ent-extensions-tutorial/ent/user"
 	"github.com/google/uuid"
 )
 

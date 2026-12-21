@@ -4,9 +4,8 @@ package hook
 
 import (
 	"context"
-	"fmt"
-
 	"ent-extensions-tutorial/ent"
+	"fmt"
 )
 
 // The CommentFunc type is an adapter to allow the use of ordinary

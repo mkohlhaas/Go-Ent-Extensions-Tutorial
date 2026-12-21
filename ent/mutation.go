@@ -4,6 +4,10 @@ package ent
 
 import (
 	"context"
+	"ent-extensions-tutorial/ent/comment"
+	"ent-extensions-tutorial/ent/post"
+	"ent-extensions-tutorial/ent/predicate"
+	"ent-extensions-tutorial/ent/user"
 	"errors"
 	"fmt"
 	"sync"
@@ -11,10 +15,6 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"ent-extensions-tutorial/ent/comment"
-	"ent-extensions-tutorial/ent/post"
-	"ent-extensions-tutorial/ent/predicate"
-	"ent-extensions-tutorial/ent/user"
 	"github.com/google/uuid"
 )
 

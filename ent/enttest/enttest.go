@@ -9,8 +9,9 @@ import (
 	// required by schema hooks.
 	_ "ent-extensions-tutorial/ent/runtime"
 
-	"entgo.io/ent/dialect/sql/schema"
 	"ent-extensions-tutorial/ent/migrate"
+
+	"entgo.io/ent/dialect/sql/schema"
 )
 
 type (

@@ -3,12 +3,12 @@
 package ent
 
 import (
-	"time"
-
 	"ent-extensions-tutorial/ent/comment"
 	"ent-extensions-tutorial/ent/post"
 	"ent-extensions-tutorial/ent/schema"
 	"ent-extensions-tutorial/ent/user"
+	"time"
+
 	"github.com/google/uuid"
 )
 

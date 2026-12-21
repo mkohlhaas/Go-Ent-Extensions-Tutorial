@@ -10,15 +10,16 @@ import (
 	"reflect"
 
 	"ent-extensions-tutorial/ent/migrate"
-	"github.com/google/uuid"
+
+	"ent-extensions-tutorial/ent/comment"
+	"ent-extensions-tutorial/ent/post"
+	"ent-extensions-tutorial/ent/user"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
-	"ent-extensions-tutorial/ent/comment"
-	"ent-extensions-tutorial/ent/post"
-	"ent-extensions-tutorial/ent/user"
+	"github.com/google/uuid"
 )
 
 // Client is the client that holds all ent builders.

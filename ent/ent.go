@@ -4,6 +4,9 @@ package ent
 
 import (
 	"context"
+	"ent-extensions-tutorial/ent/comment"
+	"ent-extensions-tutorial/ent/post"
+	"ent-extensions-tutorial/ent/user"
 	"errors"
 	"fmt"
 	"reflect"
@@ -12,9 +15,6 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
-	"ent-extensions-tutorial/ent/comment"
-	"ent-extensions-tutorial/ent/post"
-	"ent-extensions-tutorial/ent/user"
 )
 
 // ent aliases to avoid import conflicts in user's code.

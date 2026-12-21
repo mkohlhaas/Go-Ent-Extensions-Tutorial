@@ -3,11 +3,11 @@
 package user
 
 import (
+	"ent-extensions-tutorial/ent/predicate"
 	"time"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
-	"ent-extensions-tutorial/ent/predicate"
 	"github.com/google/uuid"
 )
 

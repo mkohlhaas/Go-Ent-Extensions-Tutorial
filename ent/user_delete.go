@@ -4,12 +4,12 @@ package ent
 
 import (
 	"context"
+	"ent-extensions-tutorial/ent/predicate"
+	"ent-extensions-tutorial/ent/user"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"ent-extensions-tutorial/ent/predicate"
-	"ent-extensions-tutorial/ent/user"
 )
 
 // UserDelete is the builder for deleting a User entity.
