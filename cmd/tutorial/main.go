@@ -8,50 +8,52 @@ import (
 	"ent-extensions-tutorial/ent"
 	"ent-extensions-tutorial/ent/mixin"
 	"ent-extensions-tutorial/ent/schema"
+
 	_ "github.com/mattn/go-sqlite3"
 )
 
 func main() {
 	ctx := context.Background()
-	
+
 	// Create an in-memory SQLite database for demonstration
 	client, err := ent.Open("sqlite3", "file:ent?mode=memory&cache=shared&_fk=1")
 	if err != nil {
 		log.Fatalf("failed opening connection to sqlite: %v", err)
 	}
-	defer client.Close()
-	
+	defer func() { _ = client.Close() }()
+
 	// Run the auto migration tool
 	if err := client.Schema.Create(ctx); err != nil {
 		log.Fatalf("failed creating schema resources: %v", err)
 	}
-	
-	fmt.Println("=== Ent Extensions Tutorial ===\n")
-	
+
+	fmt.Println("=== Ent Extensions Tutorial ===")
+	fmt.Println()
+
 	// 1. Demonstrate Mixins
 	demonstrateMixins(ctx, client)
-	
+
 	// 2. Demonstrate Annotations usage
 	demonstrateAnnotations(ctx, client)
-	
+
 	// 2b. Demonstrate WORKING Template Overrides
 	demonstrateWorkingTemplateOverrides(ctx, client)
-	
+
 	// 3. Demonstrate Hooks (from mixins)
 	demonstrateHooks(ctx, client)
-	
+
 	// 4. Explain Template Overrides
 	explainTemplateOverrides()
-	
+
 	// 5. Explain Extensions
 	explainExtensions()
-	
+
 	fmt.Println("\n=== Tutorial Complete ===")
 }
 
 func demonstrateMixins(ctx context.Context, client *ent.Client) {
 	fmt.Println("--- 1. Mixins Demo ---")
-	
+
 	// Create a user - UUIDMixin provides ID, TimeMixin provides timestamps, SoftDeleteMixin provides deleted_at
 	user, err := client.User.Create().
 		SetEmail("alice@example.com").
@@ -64,27 +66,28 @@ func demonstrateMixins(ctx context.Context, client *ent.Client) {
 	if err != nil {
 		log.Fatalf("failed creating user: %v", err)
 	}
-	
+
 	fmt.Printf("Created user: %s (ID: %s)\n", user.Name, user.ID)
 	fmt.Printf("  created_at: %v\n", user.CreatedAt)
 	fmt.Printf("  updated_at: %v\n", user.UpdatedAt)
 	fmt.Printf("  deleted_at: %v (nil = not deleted)\n", user.DeletedAt)
-	
+
 	_ = mixin.TimeMixin{}
 	_ = mixin.UUIDMixin{}
 	_ = mixin.SoftDeleteMixin{}
 }
 
-func demonstrateAnnotations(ctx context.Context, client *ent.Client) {
+// func demonstrateAnnotations(ctx context.Context, client *ent.Client) {
+func demonstrateAnnotations(_ context.Context, _ *ent.Client) {
 	fmt.Println("\n--- 2. Annotations Demo ---")
-	
+
 	userSchema := schema.User{}
 	annotations := userSchema.Annotations()
 	fmt.Printf("User schema annotations: %d annotation groups\n", len(annotations))
 	for i, ann := range annotations {
 		fmt.Printf("  Group %d: %v\n", i, ann)
 	}
-	
+
 	fmt.Println("\nAnnotations drive code generation:")
 	fmt.Println("  - pii: true -> Exclude from generated DTOs")
 	fmt.Println("  - searchable: true -> Add to search index generation")
@@ -98,64 +101,64 @@ func demonstrateAnnotations(ctx context.Context, client *ent.Client) {
 
 func demonstrateWorkingTemplateOverrides(ctx context.Context, client *ent.Client) {
 	fmt.Println("\n--- 2b. Template Overrides DEMO (WORKING!) ---")
-	
+
 	// User custom methods
 	users, _ := client.User.Query().Active().All(ctx)
 	fmt.Printf("  User.Active(): %d active users\n", len(users))
-	
+
 	users, _ = client.User.Query().Search("alice").All(ctx)
 	fmt.Printf("  User.Search('alice'): %d results\n", len(users))
-	
+
 	users, _ = client.User.Query().Paginate(1, 10).All(ctx)
 	fmt.Printf("  User.Paginate(1, 10): %d users\n", len(users))
-	
+
 	users, _ = client.User.Query().WithSoftDelete().All(ctx)
 	fmt.Printf("  User.WithSoftDelete(): %d users (including deleted)\n", len(users))
-	
+
 	// Post custom methods
 	posts, _ := client.Post.Query().WithSoftDelete().All(ctx)
 	fmt.Printf("  Post.WithSoftDelete(): %d posts\n", len(posts))
-	
+
 	// Comment custom methods
 	comments, _ := client.Comment.Query().WithSoftDelete().All(ctx)
 	fmt.Printf("  Comment.WithSoftDelete(): %d comments\n", len(comments))
-	
+
 	comments, _ = client.Comment.Query().Paginate(1, 5).All(ctx)
 	fmt.Printf("  Comment.Paginate(1, 5): %d comments\n", len(comments))
 }
 
 func demonstrateHooks(ctx context.Context, client *ent.Client) {
 	fmt.Println("\n--- 3. Hooks Demo (from Mixins) ---")
-	
+
 	user, _ := client.User.Query().First(ctx)
 	fmt.Printf("User before update: updated_at = %v\n", user.UpdatedAt)
-	
+
 	user, _ = user.Update().SetBio("Updated bio").Save(ctx)
 	fmt.Printf("User after update: updated_at = %v\n", user.UpdatedAt)
-	
+
 	fmt.Println("\nSoft deleting user...")
 	err := client.User.DeleteOne(user).Exec(ctx)
 	if err != nil {
 		log.Printf("Delete error: %v", err)
 	}
-	
+
 	fmt.Println("Soft-deleted user would be filtered by global query interceptor")
-	
+
 	newUser, _ := client.User.Create().
 		SetEmail("bob@example.com").
 		SetName("Bob").
 		SetStatus("pending").
 		Save(ctx)
-	
+
 	fmt.Printf("\nUser created: %s (status: %s)\n", newUser.Name, newUser.Status)
 	fmt.Println("Template overrides would add: MarkAsActive(), MarkAsBanned() mutation helpers")
-	
+
 	post, _ := client.Post.Create().
 		SetTitle("Mutation Demo").
 		SetContent("Testing mutation helpers").
 		SetAuthorID(newUser.ID).
 		Save(ctx)
-	
+
 	fmt.Printf("\nPost created: %s\n", post.Title)
 	fmt.Println("Template overrides would add: Publish(), IncrementViewCount(), AddTag() mutation helpers")
 }

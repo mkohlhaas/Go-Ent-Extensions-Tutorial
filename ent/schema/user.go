@@ -1,11 +1,12 @@
 package schema
 
 import (
+	"ent-extensions-tutorial/ent/mixin"
+
 	"entgo.io/ent"
+	entschema "entgo.io/ent/schema"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
-	entschema "entgo.io/ent/schema"
-	"ent-extensions-tutorial/ent/mixin"
 )
 
 // User holds the schema definition for the User entity.
@@ -17,8 +18,8 @@ type User struct {
 // This demonstrates composing multiple mixins: UUID + Time + SoftDelete.
 func (User) Mixin() []ent.Mixin {
 	return []ent.Mixin{
-		mixin.UUIDMixin{},      // UUID primary key
-		mixin.TimeMixin{},      // created_at, updated_at
+		mixin.UUIDMixin{},       // UUID primary key
+		mixin.TimeMixin{},       // created_at, updated_at
 		mixin.SoftDeleteMixin{}, // deleted_at for soft deletion
 	}
 }
@@ -61,7 +62,7 @@ func (User) Fields() []ent.Field {
 				"sensitive": false,
 			}),
 
-		field.JSON("metadata", map[string]interface{}{}).
+		field.JSON("metadata", map[string]any{}).
 			Optional().
 			Comment("Flexible metadata storage").
 			Annotations(SimpleAnnotation{
@@ -114,11 +115,11 @@ func (User) Edges() []ent.Edge {
 func (User) Annotations() []entschema.Annotation {
 	return []entschema.Annotation{
 		SimpleAnnotation{
-			"table_prefix":   "app_",
-			"audit_log":      true,
-			"graphql_type":   "UserType",
-			"generate_dto":   true,
-			"multi_tenant":   true,
+			"table_prefix": "app_",
+			"audit_log":    true,
+			"graphql_type": "UserType",
+			"generate_dto": true,
+			"multi_tenant": true,
 		},
 	}
 }

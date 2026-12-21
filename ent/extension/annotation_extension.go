@@ -41,14 +41,14 @@ func AnnotationExtensionHook(next gen.Generator) gen.Generator {
 		// Process each node (schema) in the graph
 		for _, node := range g.Nodes {
 			processNodeAnnotations(node)
-			
+
 			// Generate DTO file if annotation says so
 			if shouldGenerateDTO(node) {
 				if err := generateDTOFile(g, node); err != nil {
 					return err
 				}
 			}
-			
+
 			// Generate audit log triggers if annotation says so
 			if shouldAuditLog(node) {
 				if err := generateAuditLogSQL(g, node); err != nil {
@@ -56,7 +56,7 @@ func AnnotationExtensionHook(next gen.Generator) gen.Generator {
 				}
 			}
 		}
-		
+
 		return next.Generate(g)
 	})
 }
@@ -71,7 +71,7 @@ func processNodeAnnotations(node *gen.Type) {
 			_ = v
 		}
 	}
-	
+
 	// Field-level annotations
 	for _, field := range node.Fields {
 		if ann := field.Annotations; ann != nil {
@@ -82,7 +82,7 @@ func processNodeAnnotations(node *gen.Type) {
 			}
 		}
 	}
-	
+
 	// Edge-level annotations
 	for _, edge := range node.Edges {
 		if ann := edge.Annotations; ann != nil {
@@ -119,30 +119,32 @@ func shouldAuditLog(node *gen.Type) bool {
 
 // generateDTOFile generates a DTO (Data Transfer Object) for the node.
 // This demonstrates creating entirely new generated files.
-func generateDTOFile(g *gen.Graph, node *gen.Type) error {
+// func generateDTOFile(g *gen.Graph, node *gen.Type) error {
+func generateDTOFile(_ *gen.Graph, _ *gen.Type) error {
 	// In a real implementation, you'd use Go templates to generate the file
 	// For this tutorial, we'll just show the concept
-	
+
 	// The generated file would look like:
 	// package dto
-	// 
+	//
 	// type UserDTO struct {
 	//     ID        uuid.UUID `json:"id"`
 	//     Email     string    `json:"email"`
 	//     Name      string    `json:"name"`
 	//     // ... only non-pii fields
 	// }
-	
+
 	return nil
 }
 
 // generateAuditLogSQL generates SQL triggers for audit logging.
 // This demonstrates generating SQL migration files.
-func generateAuditLogSQL(g *gen.Graph, node *gen.Type) error {
+// func generateAuditLogSQL(g *gen.Graph, node *gen.Type) error {
+func generateAuditLogSQL(_ *gen.Graph, _ *gen.Type) error {
 	// Would generate SQL like:
 	// CREATE TRIGGER audit_user_insert AFTER INSERT ON app_users...
 	// CREATE TRIGGER audit_user_update AFTER UPDATE ON app_users...
-	
+
 	return nil
 }
 
