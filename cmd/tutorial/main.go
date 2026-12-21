@@ -15,8 +15,8 @@ import (
 func main() {
 	ctx := context.Background()
 
-	// Create an in-memory SQLite database for demonstration
-	client, err := ent.Open("sqlite3", "file:ent?mode=memory&cache=shared&_fk=1")
+	// Create a persistent SQLite database for demonstration
+	client, err := ent.Open("sqlite3", "file:ent.db?_fk=1")
 	if err != nil {
 		log.Fatalf("failed opening connection to sqlite: %v", err)
 	}
