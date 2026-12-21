@@ -1,6 +1,6 @@
 # Ent Extensions Tutorial
 
-A comprehensive tutorial repository demonstrating all 4 extension mechanisms in [Ent](https://entgo.io/) **v0.14.6** (latest release).
+A comprehensive tutorial repository demonstrating all 4 extension mechanisms in [Ent](https://entgo.io/) **v0.14.6**.
 
 ## Extension Mechanisms Covered
 
@@ -19,16 +19,16 @@ A comprehensive tutorial repository demonstrating all 4 extension mechanisms in 
 cd ent-extensions-tutorial
 
 # Install dependencies
-go mod tidy
+make deps
 
 # Generate Ent code (runs codegen with all extensions)
-go run ./cmd/generate
+make generate
 
 # Run the tutorial
-go run ./cmd/tutorial
+make run
 ```
 
-**Requirements**: Go 1.23+ with `golang.org/x/tools v0.54.0` pinned in go.mod (works around Ent v0.14.6 compatibility issue with Go 1.23+).
+**Requirements**: Go 1.27.5+ (see `go.mod`). `golang.org/x/tools v0.54.0` is pinned as an indirect dependency for Ent v0.14.6 compatibility.
 
 ---
 
@@ -224,30 +224,45 @@ entc.Extensions(extension.Extensions()...)
 ```
 ent-extensions-tutorial/
 ├── cmd/
-│   ├── generate/main.go     # Codegen entry point with extensions
+│   ├── generate/main.go     # Codegen entry point with extensions (entc.Extensions)
 │   └── tutorial/main.go     # Interactive demo program
 ├── ent/
-│   ├── schema/              # Schema definitions
+│   ├── schema/              # Schema definitions (hand-written)
 │   │   ├── user.go          # Uses mixins + annotations
 │   │   ├── post.go          # Uses mixins + annotations
 │   │   ├── comment.go       # Uses mixins + annotations
 │   │   └── annotation.go    # SimpleAnnotation helper
-│   ├── mixin/               # Reusable schema components
+│   ├── mixin/               # Reusable schema components (hand-written)
 │   │   ├── time_mixin.go
 │   │   ├── soft_delete_mixin.go
 │   │   └── uuid_mixin.go
-│   ├── extension/           # entc.Extension plugins
-│   │   ├── annotation_extension.go  # Reads annotations
-│   │   ├── graph_extension.go       # Modifies graph
-│   │   ├── template_extension.go    # Custom templates (WORKING!)
+│   ├── extension/           # entc.Extension plugins (hand-written)
+│   │   ├── annotation_extension.go  # Reads annotations; generates DTO/audit files
+│   │   ├── graph_extension.go       # Modifies graph before template execution
+│   │   ├── template_extension.go    # Custom query templates (WORKING)
 │   │   ├── templates/builder/
-│   │   │   ├── query.tmpl          # Custom query methods
+│   │   │   ├── query.tmpl          # Custom query methods (WithSoftDelete, Active, Search, Paginate)
 │   │   │   └── mutation.tmpl       # Custom mutation methods
-│   │   └── extensions.go            # Registry
-│   ├── template/            # Reference templates (v0.15+ pattern)
-│   │   └── override/        # Template override examples
-│   └── generate.go          # (empty, codegen in cmd/generate)
+│   │   └── extensions.go            # Extension registry
+│   ├── template/            # Reference template overrides (v0.15+ pattern, not registered)
+│   │   └── override/
+│   │       ├── user.go.tmpl
+│   │       ├── post.go.tmpl
+│   │       └── comment.go.tmpl
+│   ├── hook/                # Generated hooks
+│   ├── migrate/             # Generated migration helpers
+│   ├── predicate/           # Generated predicates
+│   ├── runtime/             # Generated runtime
+│   ├── enttest/             # Generated test helpers
+│   ├── user/, post/, comment/  # Generated entity clients
+│   ├── client.go            # Generated Ent client
+│   ├── ent.go               # Generated ent config
+│   ├── mutation.go          # Generated mutations
+│   ├── tx.go                # Generated transactions
+│   └── runtime.go           # Generated runtime helpers
 ├── go.mod
+├── go.sum
+├── Makefile                 # codegen, build, test, CI targets
 ├── GO_VERSION_NOTE.md       # Go version compatibility notes
 └── README.md
 ```
@@ -258,10 +273,10 @@ ent-extensions-tutorial/
 
 ```bash
 # 1. Generate code (includes all extensions)
-go run ./cmd/generate
+make generate
 
 # 2. Run demo
-go run ./cmd/tutorial
+make run
 ```
 
 ### Using the Makefile
@@ -378,9 +393,9 @@ if v, ok := field.Annotations["encrypted"]; ok && v.(bool) {
 func MyPlugin() *entc.Extension {
     return &entc.Extension{
         Name: "my-plugin",
-        Hooks: []entc.Hook{
-            func(next entc.Generator) entc.Generator {
-                return entc.GenerateFunc(func(g *gen.Graph) error {
+        Hooks: []gen.Hook{
+            func(next gen.Generator) gen.Generator {
+                return gen.GenerateFunc(func(g *gen.Graph) error {
                     // Full access to graph, templates, config
                     return next.Generate(g)
                 })
