@@ -146,7 +146,7 @@ ent/extension/
 ├── template_extension.go     # TemplateExtension providing custom templates
 └── templates/builder/
     ├── query.tmpl           # Custom query builder (adds Active, Search, Paginate, WithSoftDelete)
-    └── mutation.tmpl        # Custom mutation builder (reference only)
+    └── mutation.tmpl        # Custom mutation builder (adds WithSoftDelete, MarkAsActive, MarkAsBanned, SetExternalIDIfNotSet)
 ```
 
 ### Generated Custom Methods
@@ -213,14 +213,10 @@ edge.To("posts", Post.Type).
 | Key | Scope | Consumed By | Effect |
 |-----|-------|-------------|--------|
 | `pii` | Field | AnnotationExtension | Exclude from DTOs |
-| `searchable` | Field | AnnotationExtension | Add to search index |
-| `filterable` | Field | Template/Extension | Generate filter methods |
-| `generate_helper` | Field | Template | Generate FindByXXX method |
-| `cascade_delete` | Edge | Extension | Generate ON DELETE CASCADE |
-| `generate_dto` | Schema | Extension | Generate DTO struct |
-| `audit_log` | Schema | Extension | Generate audit triggers |
-| `multi_tenant` | Schema | GraphExtension | Add tenant_id field + index |
-| `optimistic_lock` | Field | GraphExtension | Add version field |
+| `generate_dto` | Schema | AnnotationExtension | Generate DTO struct |
+| `audit_log` | Schema | AnnotationExtension | Generate audit triggers |
+
+Not yet implemented (documented for future use): `searchable`, `filterable`, `generate_helper`, `cascade_delete`, `multi_tenant`, `optimistic_lock`.
 
 ---
 
@@ -236,30 +232,42 @@ edge.To("posts", Post.Type).
 - Runs after graph is built
 
 #### GraphExtension (`graph_extension.go`)
-- Modifies the graph **before** template execution
-- Adds fields/edges/indexes to nodes programmatically
-- Logs all annotations during codegen
-- Generates model summary
+- Inspects the graph before template execution
+- Logs annotations that would drive graph modifications (multi-tenancy, optimistic locking)
+- Documents Ent v0.14.6 API limitation: gen.Field has unexported fields, so extensions cannot add fields programmatically
 
 ### Extension Capabilities
 
 ```go
-// In a hook, you can:
+// GraphExtension inspects nodes and logs annotations:
+// 1. Logs multi_tenant annotation -> would add tenant_id field (API limitation: cannot add fields)
+// 2. Logs optimistic_lock annotation -> would add version field (API limitation: cannot add fields)
+// 3. Reports all field and edge annotations
 func GraphExtensionHook(next gen.Generator) gen.Generator {
-    return entc.GenerateFunc(func(g *gen.Graph) error {
-        // 1. Modify existing nodes
+    return gen.GenerateFunc(func(g *gen.Graph) error {
         for _, node := range g.Nodes {
-            addOptimisticLockField(node)
+            inspectNode(node)
         }
-        
-        // 2. Add new nodes (entire schemas)
-        g.Nodes = append(g.Nodes, newGeneratedNode)
-        
-        // 3. Generate arbitrary files
-        generateModelSummary(g)
-        generateOpenAPISpec(g)
-        generateGraphQLResolvers(g)
-        
+        return next.Generate(g)
+    })
+}
+```
+
+AnnotationExtension actually generates files:
+
+```go
+// generateDTOFile writes ent/dto/<entity>_dto.go (excludes pii fields)
+// generateAuditLogSQL writes ent/migrate/audit_<table>.sql (triggers)
+func AnnotationExtensionHook(next gen.Generator) gen.Generator {
+    return gen.GenerateFunc(func(g *gen.Graph) error {
+        for _, node := range g.Nodes {
+            if shouldGenerateDTO(node) {
+                generateDTOFile(g, node)
+            }
+            if shouldAuditLog(node) {
+                generateAuditLogSQL(g, node)
+            }
+        }
         return next.Generate(g)
     })
 }
@@ -293,8 +301,8 @@ ent-extensions-tutorial/
 │   │   └── uuid_mixin.go
 │   ├── extension/           # entc.Extension plugins (hand-written)
 │   │   ├── annotation_extension.go  # Reads annotations; generates DTO/audit files
-│   │   ├── graph_extension.go       # Modifies graph before template execution
-│   │   ├── template_extension.go    # Custom query templates (WORKING)
+│   │   ├── graph_extension.go       # Inspects graph; reports API limitations
+│   │   ├── template_extension.go    # Custom query and mutation templates
 │   │   ├── templates/builder/
 │   │   │   ├── query.tmpl          # Custom query methods (WithSoftDelete, Active, Search, Paginate)
 │   │   │   └── mutation.tmpl       # Custom mutation methods
