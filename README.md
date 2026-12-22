@@ -9,7 +9,7 @@ A comprehensive tutorial repository demonstrating all 4 extension mechanisms in 
 | 1 | **Mixins** | `ent/mixin/` | ⭐ Easy | Reusable field/edge groups |
 | 2 | **Template Overrides** | `ent/extension/templates/builder/` | ⭐⭐ Medium | Custom Query/Mutation methods via TemplateExtension |
 | 3 | **Annotations** | Schema files | ⭐⭐ Medium | Metadata for codegen |
-| 4 | **entc.Extensions** | `ent/extension/` | ⭐⭐⭐ Advanced | Full codegen plugins |
+| 4 | **entc.Extensions** | `ent/extension/` | ⭐⭐⭐ Advanced | Full codegen plugins: hooks, graph inspection, generate extra files |
 
 ---
 
