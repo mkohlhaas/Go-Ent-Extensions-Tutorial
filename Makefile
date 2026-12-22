@@ -49,6 +49,8 @@ clean-ent: ## Remove only Ent-generated code under ent/ (keeps schema/, mixin/, 
 	@find ent -type d -empty -delete
 	@echo "Ent generated files removed. Run 'make generate' to restore."
 
-clean-all: clean clean-ent ## Clean Go cache and all Ent-generated code
+clean-all: clean clean-ent ## Clean Go cache, all Ent-generated code, and the SQLite database
+	@rm -f ent.db
+	@echo "SQLite database removed."
 
 ci: fmt vet test ## CI checks: format, vet, test

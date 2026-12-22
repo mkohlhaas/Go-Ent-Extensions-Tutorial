@@ -39,6 +39,13 @@ ent/enttest/
 ent/user/
 ent/post/
 ent/comment/
+ent/user.go
+ent/post.go
+ent/comment.go
+ent/*_create.go
+ent/*_delete.go
+ent/*_query.go
+ent/*_update.go
 
 # SQLite database created by running the tutorial
 ent.db

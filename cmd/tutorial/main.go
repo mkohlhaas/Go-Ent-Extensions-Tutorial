@@ -8,6 +8,7 @@ import (
 	"ent-extensions-tutorial/ent"
 	"ent-extensions-tutorial/ent/mixin"
 	"ent-extensions-tutorial/ent/schema"
+	"ent-extensions-tutorial/ent/user"
 
 	_ "github.com/mattn/go-sqlite3"
 )
@@ -54,18 +55,33 @@ func main() {
 func demonstrateMixins(ctx context.Context, client *ent.Client) {
 	fmt.Println("--- 1. Mixins Demo ---")
 
-	// Create a user - UUIDMixin provides ID, TimeMixin provides timestamps, SoftDeleteMixin provides deleted_at
-	user, err := client.User.Create().
-		SetEmail("alice@example.com").
-		SetName("Alice").
-		SetAge(30).
-		SetBio("Software engineer").
-		SetStatus("active").
-		SetExternalID("ext_12345").
-		Save(ctx)
-	if err != nil {
-		log.Fatalf("failed creating user: %v", err)
+	// Create (or reuse) a seed user so the demo is idempotent across runs
+	// (ent.db persists between invocations and email/external_id are unique).
+	user, err := client.User.Query().
+		Where(user.ExternalIDEQ("ext_12345")).
+		Only(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		log.Fatalf("failed querying seed user: %v", err)
 	}
+	if ent.IsNotFound(err) {
+		user, err = client.User.Create().
+			SetEmail("alice@example.com").
+			SetName("Alice").
+			SetAge(30).
+			SetBio("Software engineer").
+			SetStatus("active").
+			SetExternalID("ext_12345").
+			Save(ctx)
+		if err != nil {
+			log.Fatalf("failed creating user: %v", err)
+		}
+		fmt.Printf("Created user: %s (ID: %s)\n", user.Name, user.ID)
+	} else {
+		fmt.Printf("Reusing existing user: %s (ID: %s)\n", user.Name, user.ID)
+	}
+	fmt.Printf("  created_at: %v\n", user.CreatedAt)
+	fmt.Printf("  updated_at: %v\n", user.UpdatedAt)
+	fmt.Printf("  deleted_at: %v (nil = not deleted)\n", user.DeletedAt)
 
 	fmt.Printf("Created user: %s (ID: %s)\n", user.Name, user.ID)
 	fmt.Printf("  created_at: %v\n", user.CreatedAt)
@@ -130,34 +146,53 @@ func demonstrateWorkingTemplateOverrides(ctx context.Context, client *ent.Client
 func demonstrateHooks(ctx context.Context, client *ent.Client) {
 	fmt.Println("\n--- 3. Hooks Demo (from Mixins) ---")
 
-	user, _ := client.User.Query().First(ctx)
-	fmt.Printf("User before update: updated_at = %v\n", user.UpdatedAt)
+	u, err := client.User.Query().First(ctx)
+	if err != nil {
+		log.Fatalf("failed querying user: %v", err)
+	}
+	fmt.Printf("User before update: updated_at = %v\n", u.UpdatedAt)
 
-	user, _ = user.Update().SetBio("Updated bio").Save(ctx)
-	fmt.Printf("User after update: updated_at = %v\n", user.UpdatedAt)
+	u, err = u.Update().SetBio("Updated bio").Save(ctx)
+	if err != nil {
+		log.Fatalf("failed updating user: %v", err)
+	}
+	fmt.Printf("User after update: updated_at = %v\n", u.UpdatedAt)
 
 	fmt.Println("\nSoft deleting user...")
-	err := client.User.DeleteOne(user).Exec(ctx)
-	if err != nil {
-		log.Printf("Delete error: %v", err)
+	if err := client.User.DeleteOne(u).Exec(ctx); err != nil {
+		log.Printf("Delete error (expected if FK references exist): %v", err)
 	}
 
 	fmt.Println("Soft-deleted user would be filtered by global query interceptor")
 
-	newUser, _ := client.User.Create().
-		SetEmail("bob@example.com").
-		SetName("Bob").
-		SetStatus("pending").
-		Save(ctx)
+	newUser, err := client.User.Query().
+		Where(user.EmailEQ("bob@example.com")).
+		Only(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		log.Fatalf("failed querying bob: %v", err)
+	}
+	if ent.IsNotFound(err) {
+		newUser, err = client.User.Create().
+			SetEmail("bob@example.com").
+			SetName("Bob").
+			SetStatus("pending").
+			Save(ctx)
+		if err != nil {
+			log.Fatalf("failed creating user: %v", err)
+		}
+	}
 
 	fmt.Printf("\nUser created: %s (status: %s)\n", newUser.Name, newUser.Status)
 	fmt.Println("Template overrides would add: MarkAsActive(), MarkAsBanned() mutation helpers")
 
-	post, _ := client.Post.Create().
+	post, err := client.Post.Create().
 		SetTitle("Mutation Demo").
 		SetContent("Testing mutation helpers").
 		SetAuthorID(newUser.ID).
 		Save(ctx)
+	if err != nil {
+		log.Fatalf("failed creating post: %v", err)
+	}
 
 	fmt.Printf("\nPost created: %s\n", post.Title)
 	fmt.Println("Template overrides would add: Publish(), IncrementViewCount(), AddTag() mutation helpers")
