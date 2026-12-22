@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"entgo.io/ent/entc"
 	"entgo.io/ent/entc/gen"
-	"text/template"
 )
 
 //go:embed templates/builder/query.tmpl
@@ -21,16 +20,12 @@ func (TemplateExtension) Name() string {
 }
 
 func (e *TemplateExtension) Templates() []*gen.Template {
-	fmt.Printf("[%s] Templates() called\n", e.Name())
-	funcMap := template.FuncMap{}
-	
-	queryTmpl := gen.NewTemplate("query").Funcs(funcMap)
+	queryTmpl := gen.NewTemplate("query")
 	queryTmpl, err := queryTmpl.ParseFS(templateFS, "templates/builder/query.tmpl")
 	if err != nil {
 		panic(fmt.Sprintf("[%s] Failed to parse query template: %v", e.Name(), err))
 	}
-	fmt.Printf("[%s] Parsed query template: %s, sub-templates: %d\n", e.Name(), queryTmpl.Name(), len(queryTmpl.Templates()))
-	
+
 	return []*gen.Template{queryTmpl}
 }
 
@@ -48,6 +43,5 @@ func (TemplateExtension) Options() []entc.Option {
 
 // NewTemplateExtension creates a new template extension.
 func NewTemplateExtension() *TemplateExtension {
-	fmt.Println("[template-extension] NewTemplateExtension() called")
 	return &TemplateExtension{}
 }
