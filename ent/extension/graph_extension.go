@@ -53,43 +53,21 @@ func GraphExtensionHook(next gen.Generator) gen.Generator {
 
 // inspectNode reports annotations that would warrant graph modifications.
 func inspectNode(node *gen.Type) {
-	if ann := node.Annotations; ann != nil {
-		if isMultiTenant(ann) {
-			fmt.Printf("  [graph-extension] %s: multi-tenant -> would add tenant_id field\n", node.Name)
-		}
-		if hasOptimisticLock(ann) {
-			fmt.Printf("  [graph-extension] %s: optimistic-lock -> would add version field\n", node.Name)
-		}
+	if annotationBool(node.Annotations, "multi_tenant") {
+		fmt.Printf("  [graph-extension] %s: multi-tenant -> would add tenant_id field\n", node.Name)
+	}
+	if annotationBool(node.Annotations, "optimistic_lock") {
+		fmt.Printf("  [graph-extension] %s: optimistic-lock -> would add version field\n", node.Name)
 	}
 
 	for _, f := range node.Fields {
-		if ann := f.Annotations; ann != nil {
-			if _, ok := ann["version"]; ok {
-				fmt.Printf("  [graph-extension] %s.%s: version field detected\n", node.Name, f.Name)
-			}
-			if _, ok := ann["tenant_id"]; ok {
-				fmt.Printf("  [graph-extension] %s.%s: tenant_id field detected\n", node.Name, f.Name)
-			}
+		if annotationHas(f.Annotations, "version") {
+			fmt.Printf("  [graph-extension] %s.%s: version field detected\n", node.Name, f.Name)
+		}
+		if annotationHas(f.Annotations, "tenant_id") {
+			fmt.Printf("  [graph-extension] %s.%s: tenant_id field detected\n", node.Name, f.Name)
 		}
 	}
-}
-
-func isMultiTenant(ann map[string]any) bool {
-	v, ok := ann["multi_tenant"]
-	if !ok {
-		return false
-	}
-	b, ok := v.(bool)
-	return ok && b
-}
-
-func hasOptimisticLock(ann map[string]any) bool {
-	v, ok := ann["optimistic_lock"]
-	if !ok {
-		return false
-	}
-	b, ok := v.(bool)
-	return ok && b
 }
 
 // NewGraphExtension creates a new graph extension.

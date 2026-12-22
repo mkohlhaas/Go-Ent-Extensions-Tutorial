@@ -39,6 +39,10 @@ ent/enttest/
 ent/user/
 ent/post/
 ent/comment/
+ent/dto/
+ent/search/
+ent/filter/
+ent/helper/
 ent/user.go
 ent/post.go
 ent/comment.go

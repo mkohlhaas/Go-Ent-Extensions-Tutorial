@@ -195,7 +195,7 @@ field.String("email").
     Annotations(map[string]interface{}{
         "pii":              true,
         "validation":       "email",
-        "generate_helper":  true,  // Triggers FindByEmail method
+        "generate_helper":  true,  // Triggers FindBy<Field> helper
     })
 ```
 
@@ -215,8 +215,13 @@ edge.To("posts", Post.Type).
 | `pii` | Field | AnnotationExtension | Exclude from DTOs |
 | `generate_dto` | Schema | AnnotationExtension | Generate DTO struct |
 | `audit_log` | Schema | AnnotationExtension | Generate audit triggers |
+| `searchable` | Field | AnnotationExtension | Generate case-insensitive search helpers (`ent/search/<entity>_search.go`) |
+| `filterable` | Field | AnnotationExtension | Generate equality filter predicates (`ent/filter/<entity>_filter.go`) |
+| `generate_helper` | Field | AnnotationExtension | Generate `FindByX` finder helpers (`ent/helper/<entity>_helper.go`) |
+| `cascade_delete` | Edge | AnnotationExtension | Generate `ON DELETE CASCADE` SQL (`ent/migrate/cascade_delete.sql`) |
 
-Not yet implemented (documented for future use): `searchable`, `filterable`, `generate_helper`, `cascade_delete`, `multi_tenant`, `optimistic_lock`.
+Not yet implemented (API-limited, logged by GraphExtension): `multi_tenant`, `optimistic_lock`.
+Ent v0.14.6 does not allow extensions to add new fields to `gen.Type` at runtime, so these are reported by `GraphExtension` but must be added to the schema definitions directly.
 
 ---
 
