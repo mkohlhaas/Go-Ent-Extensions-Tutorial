@@ -7,10 +7,10 @@ import (
 	"entgo.io/ent/entc/gen"
 )
 
-//go:embed templates/builder/query.tmpl
+//go:embed templates/builder/query.tmpl templates/builder/mutation.tmpl
 var templateFS embed.FS
 
-// TemplateExtension provides custom query template.
+// TemplateExtension provides custom query and mutation templates.
 type TemplateExtension struct {
 	entc.DefaultExtension
 }
@@ -20,13 +20,19 @@ func (TemplateExtension) Name() string {
 }
 
 func (e *TemplateExtension) Templates() []*gen.Template {
-	queryTmpl := gen.NewTemplate("query")
-	queryTmpl, err := queryTmpl.ParseFS(templateFS, "templates/builder/query.tmpl")
-	if err != nil {
-		panic(fmt.Sprintf("[%s] Failed to parse query template: %v", e.Name(), err))
+	templates := make([]*gen.Template, 0, 2)
+
+	for _, name := range []string{"query", "mutation"} {
+		path := fmt.Sprintf("templates/builder/%s.tmpl", name)
+		tmpl := gen.NewTemplate(name)
+		_, err := tmpl.ParseFS(templateFS, path)
+		if err != nil {
+			panic(fmt.Sprintf("[%s] Failed to parse %s: %v", e.Name(), path, err))
+		}
+		templates = append(templates, tmpl)
 	}
 
-	return []*gen.Template{queryTmpl}
+	return templates
 }
 
 func (TemplateExtension) Hooks() []gen.Hook {

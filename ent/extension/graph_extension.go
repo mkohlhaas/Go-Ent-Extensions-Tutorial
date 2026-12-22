@@ -1,14 +1,21 @@
 package extension
 
 import (
+	"fmt"
+
 	"entgo.io/ent/entc"
 	"entgo.io/ent/entc/gen"
 	"entgo.io/ent/schema"
-	"fmt"
 )
 
-// GraphExtension demonstrates modifying the Ent graph during codegen.
-// It can add fields, edges, indexes, or even entire nodes programmatically.
+// GraphExtension inspects the Ent graph during codegen and reports on
+// annotations that would drive graph modifications (multi-tenancy,
+// optimistic locking, etc.).
+//
+// Note: Ent v0.14.6's public API does not allow extensions to add new
+// fields to gen.Type at runtime (gen.Field has unexported fields).
+// GraphExtension therefore reports what modifications are warranted;
+// the actual field additions must be made in the schema definitions.
 type GraphExtension struct {
 	entc.DefaultExtension
 }
@@ -17,9 +24,9 @@ func (GraphExtension) Name() string {
 	return "graph-extension"
 }
 
+// Hooks returns a hook that inspects the graph before template execution.
 func (GraphExtension) Hooks() []gen.Hook {
 	return []gen.Hook{
-		// This hook runs early, allowing graph modification
 		GraphExtensionHook,
 	}
 }
@@ -32,96 +39,57 @@ func (GraphExtension) Templates() []*gen.Template {
 	return nil
 }
 
+// GraphExtensionHook inspects each node for graph-modification annotations.
 func GraphExtensionHook(next gen.Generator) gen.Generator {
 	return gen.GenerateFunc(func(g *gen.Graph) error {
-		// Example 1: Log all nodes and their annotations
+		fmt.Println("\n=== GraphExtension: schema inspection ===")
 		for _, node := range g.Nodes {
-			fmt.Printf("Processing node: %s\n", node.Name)
-			
-			// Check for multi_tenant annotation
-			if isMultiTenant(node) {
-				fmt.Printf("  -> Would add tenant_id field + index for multi-tenancy\n")
-			}
-			
-			// Check for optimistic_lock annotation
-			if hasOptimisticLock(node) {
-				fmt.Printf("  -> Would add version field for optimistic locking\n")
-			}
-			
-			// Print field annotations
-			for _, field := range node.Fields {
-				if ann := field.Annotations; ann != nil {
-					for k, v := range ann {
-						fmt.Printf("  Field %s: annotation %s = %v\n", field.Name, k, v)
-					}
-				}
-			}
-			
-			// Print edge annotations
-			for _, edge := range node.Edges {
-				if ann := edge.Annotations; ann != nil {
-					for k, v := range ann {
-						fmt.Printf("  Edge %s: annotation %s = %v\n", edge.Name, k, v)
-					}
-				}
-			}
+			inspectNode(node)
 		}
-		
-		// Example 2: Generate a summary file listing all models
-		if err := generateModelSummary(g); err != nil {
-			return err
-		}
-		
+		fmt.Println("=========================================")
 		return next.Generate(g)
 	})
 }
 
-// isMultiTenant checks if a node has the multi_tenant annotation.
-func isMultiTenant(node *gen.Type) bool {
+// inspectNode reports annotations that would warrant graph modifications.
+func inspectNode(node *gen.Type) {
 	if ann := node.Annotations; ann != nil {
-		if v, ok := ann["multi_tenant"]; ok {
-			if b, ok := v.(bool); ok {
-				return b
+		if isMultiTenant(ann) {
+			fmt.Printf("  [graph-extension] %s: multi-tenant -> would add tenant_id field\n", node.Name)
+		}
+		if hasOptimisticLock(ann) {
+			fmt.Printf("  [graph-extension] %s: optimistic-lock -> would add version field\n", node.Name)
+		}
+	}
+
+	for _, f := range node.Fields {
+		if ann := f.Annotations; ann != nil {
+			if _, ok := ann["version"]; ok {
+				fmt.Printf("  [graph-extension] %s.%s: version field detected\n", node.Name, f.Name)
+			}
+			if _, ok := ann["tenant_id"]; ok {
+				fmt.Printf("  [graph-extension] %s.%s: tenant_id field detected\n", node.Name, f.Name)
 			}
 		}
 	}
-	return false
 }
 
-// hasOptimisticLock checks if a node has optimistic_lock annotation.
-func hasOptimisticLock(node *gen.Type) bool {
-	if ann := node.Annotations; ann != nil {
-		if v, ok := ann["optimistic_lock"]; ok {
-			if b, ok := v.(bool); ok {
-				return b
-			}
-		}
+func isMultiTenant(ann map[string]any) bool {
+	v, ok := ann["multi_tenant"]
+	if !ok {
+		return false
 	}
-	return false
+	b, ok := v.(bool)
+	return ok && b
 }
 
-// generateModelSummary generates a markdown file summarizing all models.
-func generateModelSummary(g *gen.Graph) error {
-	// This would write a file like:
-	// # Data Model Summary
-	// 
-	// ## User
-	// - Fields: id, email, name, ...
-	// - Edges: posts, comments, followers, following
-	// - Mixins: UUIDMixin, TimeMixin, SoftDeleteMixin
-	//
-	// ## Post
-	// ...
-	
-	// For tutorial, we just log what we'd generate
-	fmt.Printf("\n=== Model Summary (from GraphExtension) ===\n")
-	fmt.Printf("Total nodes: %d\n", len(g.Nodes))
-	for _, node := range g.Nodes {
-		fmt.Printf("  - %s (%d fields, %d edges)\n", node.Name, len(node.Fields), len(node.Edges))
+func hasOptimisticLock(ann map[string]any) bool {
+	v, ok := ann["optimistic_lock"]
+	if !ok {
+		return false
 	}
-	fmt.Printf("==========================================\n\n")
-	
-	return nil
+	b, ok := v.(bool)
+	return ok && b
 }
 
 // NewGraphExtension creates a new graph extension.

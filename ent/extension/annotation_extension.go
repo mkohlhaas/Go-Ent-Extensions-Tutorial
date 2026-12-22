@@ -1,151 +1,255 @@
 package extension
 
 import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"text/template"
+
 	"entgo.io/ent/entc"
 	"entgo.io/ent/entc/gen"
 	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/field"
 )
 
-// AnnotationExtension demonstrates the entc.Extension API.
-// It reads annotations from schemas/fields/edges and generates additional code.
+// AnnotationExtension reads annotations from schemas, fields and edges
+// and generates supplementary code (DTOs, audit-log SQL) during codegen.
 type AnnotationExtension struct {
 	entc.DefaultExtension
 }
 
-// Name returns the extension name.
 func (AnnotationExtension) Name() string {
 	return "annotation-extension"
 }
 
-// Hooks returns the codegen hooks.
+// Hooks runs after the graph is built but before templates are executed.
 func (AnnotationExtension) Hooks() []gen.Hook {
 	return []gen.Hook{
-		// Hook runs after the graph is built but before templates are executed
 		AnnotationExtensionHook,
 	}
 }
 
-// Annotations returns global annotations.
 func (AnnotationExtension) Annotations() []schema.Annotation {
 	return nil
 }
 
-// Templates returns custom templates.
 func (AnnotationExtension) Templates() []*gen.Template {
 	return nil
 }
 
-// AnnotationExtensionHook processes annotations and adds generated files.
+// AnnotationExtensionHook processes annotations and generates supplementary files.
 func AnnotationExtensionHook(next gen.Generator) gen.Generator {
 	return gen.GenerateFunc(func(g *gen.Graph) error {
-		// Process each node (schema) in the graph
 		for _, node := range g.Nodes {
-			processNodeAnnotations(node)
-
-			// Generate DTO file if annotation says so
 			if shouldGenerateDTO(node) {
 				if err := generateDTOFile(g, node); err != nil {
-					return err
+					return fmt.Errorf("generate DTO for %s: %w", node.Name, err)
 				}
 			}
-
-			// Generate audit log triggers if annotation says so
 			if shouldAuditLog(node) {
 				if err := generateAuditLogSQL(g, node); err != nil {
-					return err
+					return fmt.Errorf("generate audit-log SQL for %s: %w", node.Name, err)
 				}
 			}
 		}
-
 		return next.Generate(g)
 	})
 }
 
-// processNodeAnnotations inspects and logs annotations for demonstration.
-func processNodeAnnotations(node *gen.Type) {
-	// Schema-level annotations
-	if ann := node.Annotations; ann != nil {
-		for k, v := range ann {
-			// In a real extension, you'd use these to drive code generation
-			_ = k
-			_ = v
-		}
-	}
+// targetDir returns the codegen target directory from the graph config.
+func targetDir(g *gen.Graph) string {
+	return g.Config.Target
+}
 
-	// Field-level annotations
-	for _, field := range node.Fields {
-		if ann := field.Annotations; ann != nil {
-			for k, v := range ann {
-				// Example: "pii": true, "searchable": true, etc.
-				_ = k
-				_ = v
+// dtoField returns true if the field should be included in the DTO.
+// Fields annotated with `pii: true` are excluded.
+func dtoField(f *gen.Field) bool {
+	if ann := f.Annotations; ann != nil {
+		if v, ok := ann["pii"]; ok {
+			if b, ok := v.(bool); ok && b {
+				return false
 			}
 		}
 	}
+	return true
+}
 
-	// Edge-level annotations
-	for _, edge := range node.Edges {
-		if ann := edge.Annotations; ann != nil {
-			for k, v := range ann {
-				// Example: "cascade_delete": true
-				_ = k
-				_ = v
-			}
-		}
+// goTypeName returns a Go type name for a field, suitable for DTO generation.
+func goTypeName(f *gen.Field) string {
+	switch {
+	case f.Type == nil:
+		return "interface{}"
+	case f.Type.Type != 0:
+		return basicGoType(f.Type.Type)
+	case f.Type.Ident != "":
+		return f.Type.Ident
+	default:
+		return "interface{}"
 	}
+}
+
+// basicGoType maps an ent field.Type to a Go type name.
+func basicGoType(t field.Type) string {
+	switch t {
+	case field.TypeString:
+		return "string"
+	case field.TypeInt, field.TypeInt8, field.TypeInt16, field.TypeInt32, field.TypeInt64:
+		return "int64"
+	case field.TypeUint, field.TypeUint8, field.TypeUint16, field.TypeUint32, field.TypeUint64:
+		return "uint64"
+	case field.TypeFloat32, field.TypeFloat64:
+		return "float64"
+	case field.TypeBool:
+		return "bool"
+	case field.TypeTime:
+		return "time.Time"
+	case field.TypeUUID:
+		return "uuid.UUID"
+	case field.TypeBytes:
+		return "[]byte"
+	case field.TypeJSON:
+		return "map[string]interface{}"
+	case field.TypeEnum:
+		return "string"
+	default:
+		return "interface{}"
+	}
+}
+
+// generateDTOFile writes a DTO Go file for the node.
+// Fields annotated with `pii: true` are excluded.
+func generateDTOFile(g *gen.Graph, node *gen.Type) error {
+	dtoName := node.Name + "DTO"
+	pkg := filepath.Base(targetDir(g))
+
+	var fields []string
+	for _, f := range node.Fields {
+		if !dtoField(f) {
+			continue
+		}
+		fields = append(fields, fmt.Sprintf("\t%s\t%s\t`json:\"%s\"`", f.Name, goTypeName(f), f.Name))
+	}
+
+	dtoTmpl := template.Must(template.New("dto").Parse(dtoTemplate))
+	var buf strings.Builder
+	if err := dtoTmpl.Execute(&buf, struct {
+		Package string
+		Name    string
+		Fields  []string
+	}{
+		Package: pkg,
+		Name:    dtoName,
+		Fields:  fields,
+	}); err != nil {
+		return fmt.Errorf("render DTO template: %w", err)
+	}
+
+	outPath := filepath.Join(targetDir(g), "dto", strings.ToLower(node.Name)+"_dto.go")
+	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
+		return fmt.Errorf("create dto dir: %w", err)
+	}
+	if err := os.WriteFile(outPath, []byte(buf.String()), 0o644); err != nil {
+		return fmt.Errorf("write DTO file: %w", err)
+	}
+	return nil
+}
+
+const dtoTemplate = `// Code generated by annotation-extension. DO NOT EDIT.
+
+package {{ .Package }}
+
+import "time"
+
+// {{ .Name }} is a data-transfer object for {{ .Name }} entities.
+// Fields annotated with ` + "`" + `pii: true` + "`" + ` are excluded.
+type {{ .Name }} struct {
+{{- range .Fields }}
+{{ . }}
+{{- end }}
+}
+`
+
+// generateAuditLogSQL writes SQL trigger files for audit logging.
+// Creates INSERT, UPDATE and DELETE triggers for the node's table.
+func generateAuditLogSQL(g *gen.Graph, node *gen.Type) error {
+	table := node.Table()
+	if table == "" {
+		table = strings.ToLower(node.Name)
+	}
+
+	var buf strings.Builder
+	buf.WriteString("-- Code generated by annotation-extension. DO NOT EDIT.\n\n")
+
+	// Insert trigger.
+	buf.WriteString(fmt.Sprintf(
+		"CREATE TRIGGER IF NOT EXISTS audit_%s_insert\n"+
+			"AFTER INSERT ON %s\n"+
+			"FOR EACH ROW\n"+
+			"BEGIN\n"+
+			"  INSERT INTO audit_log (table_name, row_id, action, changed_at, old_data, new_data)\n"+
+			"  VALUES ('%s', NEW.id, 'INSERT', CURRENT_TIMESTAMP, NULL, %s);\n"+
+			"END;\n\n",
+		table, table, table, rowDataExpr("NEW"),
+	))
+
+	// Update trigger.
+	buf.WriteString(fmt.Sprintf(
+		"CREATE TRIGGER IF NOT EXISTS audit_%s_update\n"+
+			"AFTER UPDATE ON %s\n"+
+			"FOR EACH ROW\n"+
+			"BEGIN\n"+
+			"  INSERT INTO audit_log (table_name, row_id, action, changed_at, old_data, new_data)\n"+
+			"  VALUES ('%s', NEW.id, 'UPDATE', CURRENT_TIMESTAMP, %s, %s);\n"+
+			"END;\n\n",
+		table, table, table, rowDataExpr("OLD"), rowDataExpr("NEW"),
+	))
+
+	// Delete trigger.
+	buf.WriteString(fmt.Sprintf(
+		"CREATE TRIGGER IF NOT EXISTS audit_%s_delete\n"+
+			"AFTER DELETE ON %s\n"+
+			"FOR EACH ROW\n"+
+			"BEGIN\n"+
+			"  INSERT INTO audit_log (table_name, row_id, action, changed_at, old_data, new_data)\n"+
+			"  VALUES ('%s', OLD.id, 'DELETE', CURRENT_TIMESTAMP, %s, NULL);\n"+
+			"END;\n",
+		table, table, table, rowDataExpr("OLD"),
+	))
+
+	outPath := filepath.Join(targetDir(g), "migrate", "audit_"+table+".sql")
+	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
+		return fmt.Errorf("create migrate dir: %w", err)
+	}
+	if err := os.WriteFile(outPath, []byte(buf.String()), 0o644); err != nil {
+		return fmt.Errorf("write audit-log SQL: %w", err)
+	}
+	return nil
+}
+
+// rowDataExpr returns a JSON-extraction expression for a trigger row reference.
+func rowDataExpr(row string) string {
+	return fmt.Sprintf("json_build_object('id', %s.id)", row)
 }
 
 func shouldGenerateDTO(node *gen.Type) bool {
-	if ann := node.Annotations; ann != nil {
-		if v, ok := ann["generate_dto"]; ok {
-			if b, ok := v.(bool); ok {
-				return b
-			}
-		}
-	}
-	return false
+	return boolAnnotation(node.Annotations, "generate_dto")
 }
 
 func shouldAuditLog(node *gen.Type) bool {
-	if ann := node.Annotations; ann != nil {
-		if v, ok := ann["audit_log"]; ok {
-			if b, ok := v.(bool); ok {
-				return b
-			}
-		}
+	return boolAnnotation(node.Annotations, "audit_log")
+}
+
+func boolAnnotation(ann map[string]any, key string) bool {
+	if ann == nil {
+		return false
 	}
-	return false
-}
-
-// generateDTOFile generates a DTO (Data Transfer Object) for the node.
-// This demonstrates creating entirely new generated files.
-// func generateDTOFile(g *gen.Graph, node *gen.Type) error {
-func generateDTOFile(_ *gen.Graph, _ *gen.Type) error {
-	// In a real implementation, you'd use Go templates to generate the file
-	// For this tutorial, we'll just show the concept
-
-	// The generated file would look like:
-	// package dto
-	//
-	// type UserDTO struct {
-	//     ID        uuid.UUID `json:"id"`
-	//     Email     string    `json:"email"`
-	//     Name      string    `json:"name"`
-	//     // ... only non-pii fields
-	// }
-
-	return nil
-}
-
-// generateAuditLogSQL generates SQL triggers for audit logging.
-// This demonstrates generating SQL migration files.
-// func generateAuditLogSQL(g *gen.Graph, node *gen.Type) error {
-func generateAuditLogSQL(_ *gen.Graph, _ *gen.Type) error {
-	// Would generate SQL like:
-	// CREATE TRIGGER audit_user_insert AFTER INSERT ON app_users...
-	// CREATE TRIGGER audit_user_update AFTER UPDATE ON app_users...
-
-	return nil
+	v, ok := ann[key]
+	if !ok {
+		return false
+	}
+	b, ok := v.(bool)
+	return ok && b
 }
 
 // NewAnnotationExtension creates a new annotation extension.
