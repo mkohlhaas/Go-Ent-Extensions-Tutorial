@@ -17,6 +17,11 @@ type softDeleteKey struct{}
 
 // SkipSoftDelete returns a new context that skips the soft-delete
 // interceptor and hook, allowing permanent deletion of records.
+//
+// Usage:
+//
+//	ctx := mixin.SkipSoftDelete(ctx)
+//	client.User.DeleteOne(u).Exec(ctx) // hard delete, not soft delete
 func SkipSoftDelete(parent context.Context) context.Context {
 	return context.WithValue(parent, softDeleteKey{}, true)
 }
