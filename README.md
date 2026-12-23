@@ -112,6 +112,8 @@ make run
 | `SoftDeleteMixin` | `deleted_at` | Soft deletion pattern |
 | `UUIDMixin` | `id` (UUID) | Distributed systems |
 
+> **`Optional()` vs `Nillable()`**: see [`docs/OPTIONAL_VS_NILLABLE.md`](docs/OPTIONAL_VS_NILLABLE.md) for why `SoftDeleteMixin`'s `deleted_at` field needs both — `Optional()` makes the SQL column nullable, while `Nillable()` makes the generated Go field a pointer (`*time.Time`).
+
 ### Usage
 
 ```go
