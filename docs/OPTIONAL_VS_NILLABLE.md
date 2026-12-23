@@ -66,8 +66,36 @@ DeletedAt *time.Time
 - Use **`Nillable()`** when you want the generated Go struct field to be a pointer (`*T`) so you can represent "unset" as `nil` in Go.
 - For soft-delete timestamps, nullable JSON fields, or any "optional" value where absence matters, use **both**.
 
+## Where to see it in this repo
+
+**Generated struct** — `ent/user.go`, line 28 — the `Nillable()` effect:
+
+```go
+// Timestamp when the record was soft-deleted. Null means active.
+DeletedAt *time.Time `json:"deleted_at,omitempty"`
+```
+
+Compare with the fields from `TimeMixin` (which uses neither option) on lines 24–26:
+
+```go
+CreatedAt time.Time `json:"created_at,omitempty"`   // value type, NOT NULL column
+UpdatedAt time.Time `json:"updated_at,omitempty"`   // value type, NOT NULL column
+DeletedAt *time.Time `json:"deleted_at,omitempty"` // pointer type, NULL column
+```
+
+The `*time.Time` pointer (instead of `time.Time`) is the visible result of `Nillable()`.
+
+**Migration schema** — `ent/migrate/schema.go`, line 16 — the `Optional()` effect:
+
+```go
+{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
+```
+
+`Nullable: true` is the visible result of `Optional()`. The same pattern repeats for the `post` and `comment` tables on lines 54 and 83.
+
 ## References
 
 - Ent source: `entgo.io/ent@v0.14.6/schema/field/field.go` — `Optional()` / `Nillable()` builders and their comments.
 - Ent source: `entgo.io/ent@v0.14.6/entc/gen/type.go` — `Nullable: f.Optional` (column) and `NillableValue()` (Go pointer).
 - Mixin in this repo: `ent/mixin/soft_delete_mixin.go`.
+
