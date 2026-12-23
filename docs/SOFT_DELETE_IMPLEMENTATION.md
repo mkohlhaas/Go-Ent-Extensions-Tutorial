@@ -1,72 +1,57 @@
-# Implementing Soft Delete in Ent: Complexity and Implementation
+# Implementing Soft Delete in Ent: Complete Pattern
 
-## Complexity Assessment
+## Overview
 
-A complete soft-delete pattern involves three steps:
+This repo implements the complete soft-delete pattern following Ent's official documentation
+(https://entgo.io/docs/interceptors/#soft-delete). The pattern uses **interceptors** for the
+read-path and **hooks** for the write-path.
 
-| Step | Description | Complexity | Status in this repo |
-|------|-------------|------------|---------------------|
-| 1 | **Intercept** `Delete`/`DeleteOne` mutations in a hook | Low | ❌ Not implemented |
-| 2 | **Convert** `Delete` → `Update` setting `deleted_at` | High | ❌ Not implemented |
-| 3 | **Add global query filter** to exclude `deleted_at != nil` | Medium (template) / High (manual) | ✅ Implemented via template |
+## Three Steps
 
-## Why steps 1–2 are not implemented in `SoftDeleteMixin.Hooks()`
+| Step | Description | Location | Status |
+|------|-------------|----------|--------|
+| 1 | **Intercept** `Delete`/`DeleteOne` mutations in a hook | `ent/mixin/soft_delete_mixin.go` | ✅ Implemented |
+| 2 | **Convert** `Delete` → `Update` setting `deleted_at` | `ent/mixin/soft_delete_mixin.go` | ✅ Implemented |
+| 3 | **Add global query filter** to exclude `deleted_at IS NOT NULL` | `ent/extension/templates/builder/query.tmpl` | ✅ Implemented |
 
-The `SoftDeleteMixin.Hooks()` method still returns only comments:
+## Step 1 & 2 — Hooks (write-path)
 
-```go
-func (SoftDeleteMixin) Hooks() []ent.Hook {
-	return []ent.Hook{
-		// Note: Full soft delete implementation requires more complex mutation handling.
-		// This demonstrates the hook structure. A complete implementation would:
-		// 1. Intercept Delete/DeleteOne mutations
-		// 2. Convert them to Update mutations setting deleted_at
-		// 3. Add global query filter to exclude deleted_at != nil
-	}
-}
-```
+`SoftDeleteMixin.Hooks()` intercepts `OpDelete`/`OpDeleteOne` mutations and converts them to
+`OpUpdate` mutations that set `deleted_at = time.Now()` instead of hard-deleting the record.
 
-### Reason 1: `ent.Mutation` interface has no `SetOp()`
+### Key challenge: `ent.Mutation` has no `SetOp()`
 
-From the Ent docs and source (`entgo.io/ent@v0.14.6/ent.go`), the `ent.Mutation` interface exposes:
+The `ent.Mutation` interface exposes `Op()` (read-only) but **no `SetOp()`**. A generic hook
+cannot change a `Delete` mutation into an `Update` mutation through the interface alone.
 
-```go
-Op() Op              // read-only: returns the operation type
-SetField(name string, value Value) error  // set a field value generically
-```
+### Solution: Type assertion + reflection
 
-There is **no `SetOp()` method** on the interface. This means a generic hook cannot change a `Delete` mutation into an `Update` mutation — it can only inspect `m.Op()` and call `m.SetField()`, but it cannot alter the operation type. The underlying driver will still execute a hard `DELETE FROM ...` SQL statement regardless of any fields set on the mutation.
-
-### Reason 2: Mixins cannot import entity-specific types (circular import)
-
-To convert `Delete` → `Update`, you need to construct an entity-specific update mutation (e.g. `*ent.UserMutation`) and copy the delete predicate onto it. The mixin package (`ent/mixin`) cannot import `ent/user`, `ent/post`, or `ent/comment` without creating a circular import cycle:
-
-```
-ent/mixin → ent/user → ent/schema → ent/mixin  (cycle!)
-```
-
-### Reason 3: Ent v0.14.6 does not auto-register schema/mixin hooks
-
-The Ent docs ([hooks-registration](https://entgo.io/docs/hooks/#hooks-registration)) state:
-
-> Users **MUST** import the `ent/runtime` in order to register the schema hooks.
-
-However, in this repo's generated code (`ent/runtime.go`), the `init()` function only stitches field defaults and validators — it does **not** register schema/mixin hooks. Hooks are registered at runtime via `client.Use()`:
+The hook uses a type assertion to access `SetOp()`, `SetDeletedAt()`, and `WhereP()` on the
+concrete mutation type (e.g. `*UserMutation`), which DOES have these methods. `Client()` is
+accessed via reflection to avoid importing the generated `ent` package (which would create a
+circular import: `mixin → ent → schema → mixin`).
 
 ```go
-client.Use(func(next ent.Mutator) ent.Mutator {
-    return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-        // intercept delete here
-        return next.Mutate(ctx, m)
-    })
+mx, ok := m.(interface {
+    SetOp(ent.Op)
+    SetDeletedAt(time.Time)
+    WhereP(...func(*sql.Selector))
 })
+mx.WhereP(sql.FieldIsNull("deleted_at"))
+mx.SetOp(ent.OpUpdate)
+mx.SetDeletedAt(time.Now())
+
+// Re-execute through client.Mutate so it's dispatched as an Update
+clientVal := reflect.ValueOf(m).MethodByName("Client")
+mutator := clientVal.Call(nil)[0].Interface().(ent.Mutator)
+return mutator.Mutate(ctx, m)
 ```
 
-So even if `SoftDeleteMixin.Hooks()` returned a working hook, it would not be automatically applied to any client.
+## Step 3 — Template override (read-path)
 
-## What IS implemented: Step 3 via template override
-
-Step 3 (global query filter) is implemented by modifying `ent/extension/templates/builder/query.tmpl`. The template detects the `deleted_at` field and automatically appends `Where(Not(DeletedAtIsNil()))` inside `prepareQuery` for entities that have it:
+`ent/extension/templates/builder/query.tmpl` detects entities with a `deleted_at` field and
+automatically appends `Where(DeletedAtIsNil())` inside `prepareQuery`. This ensures every
+query for a soft-delete entity excludes soft-deleted records by default:
 
 ```go
 {{ $hasDeletedAt := false }}
@@ -75,44 +60,57 @@ Step 3 (global query filter) is implemented by modifying `ent/extension/template
         {{ $hasDeletedAt = true }}
     {{ end }}
 {{ end }}
-...
+
 func ({{ $receiver }} *{{ $builder }}) prepareQuery(ctx context.Context) error {
     // ... existing checks ...
     {{- if $hasDeletedAt }}
-    // Automatically exclude soft-deleted records.
-    {{ $receiver }}.Where({{ $.Package }}.Not({{ $.Package }}.DeletedAtIsNil()))
+    // Automatically exclude soft-deleted records (deleted_at IS NULL).
+    {{ $receiver }}.Where({{ $.Package }}.DeletedAtIsNil())
     {{- end }}
     return nil
 }
 ```
 
-This was verified in the generated code:
+## Step 3 — Interceptor (alternative read-path filter)
 
-- `ent/user_query.go:475` — `_q.Where(user.Not(user.DeletedAtIsNil()))`
-- `ent/post_query.go:406` — `_q.Where(post.Not(post.DeletedAtIsNil()))`
-- `ent/comment_query.go:476` — `_q.Where(comment.Not(comment.DeletedAtIsNil()))`
+`SoftDeleteMixin.Interceptors()` returns an `ent.TraverseFunc` that adds
+`WhereP(sql.FieldIsNull("deleted_at"))` to all queries. This is auto-registered via
+`ent/runtime` (imported in `cmd/tutorial/main.go`). It's an alternative to the template
+approach — both can coexist (the filter is idempotent).
 
-## Options for completing steps 1–2
+## Skip mechanism
 
-| Approach | Description | Pros | Cons |
-|----------|-------------|------|------|
-| **A. Mutation template override** | Modify `mutation.tmpl` or a delete template to intercept `Exec` on Delete mutations and convert to Update setting `deleted_at` | Automated, applies to all entities | Complex template logic; generated code changes |
-| **B. Client-level hooks via `client.Use()`** | Register hooks at runtime in `main.go` using type assertions or `m.SetField()` | No circular imports; works with existing code | Must remember to register on every client |
-| **C. Entity-specific hooks** | Implement hooks in each entity package (non-generated) | Type-safe; clean separation | Requires maintaining non-generated entity files |
-| **D. Accept hard deletes + query filter** | Rely on step 3 alone; soft-deleted records are invisible to queries, but hard deletes still remove rows | Simple; already implemented | Deleted rows are actually removed from DB |
+`SkipSoftDelete(ctx)` returns a context that bypasses both the interceptor and hook,
+allowing permanent deletion when needed:
 
-## Recommendation
+```go
+ctx := mixin.SkipSoftDelete(ctx)
+client.User.DeleteOne(u).Exec(ctx) // hard delete, not soft delete
+```
 
-**Step 3 (template query filter) is the most valuable part** — it ensures soft-deleted records are never returned by queries, which prevents accidental exposure of deleted data. This is already implemented.
+## Auto-registration
 
-For steps 1–2, **option B (client-level hooks)** is the most practical if you need to prevent actual row deletion. Register a hook via `client.Use()` that intercepts `OpDelete`/`OpDeleteOne` and, using `m.SetField("deleted_at", time.Now())` combined with converting the operation... but since `SetOp()` is not available on the `ent.Mutation` interface, you would need to perform the update yourself inside the hook rather than calling `next.Mutate()`.
+Mixin hooks and interceptors are auto-registered at runtime via `ent/runtime/runtime.go`'s
+`init()` function, which reads `user.Hooks[0]` and `user.Interceptors[0]` from the mixin.
+`cmd/tutorial/main.go` imports `_ "ent-extensions-tutorial/ent/runtime"` to trigger this.
 
-If you'd like, I can implement steps 1–2 via option A (mutation template override) to complete the soft-delete pattern.
+Note: `cmd/generate/main.go` passes feature flags (`intercept`, `entql`, etc.) to
+`entc.Generate()` to ensure the runtime init function and field defaults are generated.
+
+## Files changed
+
+| File | Change |
+|------|--------|
+| `ent/mixin/soft_delete_mixin.go` | Full `Fields()`, `Interceptors()`, `Hooks()`, `SkipSoftDelete()`, `P()` |
+| `ent/extension/templates/builder/query.tmpl` | Auto-add `DeletedAtIsNil()` in `prepareQuery`; fix `Active()` logic; make `WithSoftDelete()` no-op; skip nil interceptors |
+| `cmd/generate/main.go` | Pass feature flags to `entc.Generate()` |
+| `cmd/tutorial/main.go` | Import `ent/runtime` for auto-registration |
+| `.gitignore` | Ignore `ent/intercept/` and `ent/*ql.go` generated files |
 
 ## References
 
-- Ent docs: https://entgo.io/docs/hooks/#hooks-registration — Schema hooks, runtime hooks, and the `ent/runtime` registration requirement
-- Ent docs: https://entgo.io/docs/hooks/ — Hook helpers (`hook.On`, `hook.Unless`, `hook.If`, `hook.HasFields`, etc.)
-- Ent source: `entgo.io/ent@v0.14.6/ent.go` — `ent.Mutation` interface (no `SetOp()`)
-- Template in this repo: `ent/extension/templates/builder/query.tmpl` — step 3 implementation
-- Mixin in this repo: `ent/mixin/soft_delete_mixin.go` — steps 1–2 not yet implemented
+- Ent docs: https://entgo.io/docs/interceptors/#soft-delete — Complete soft-delete pattern
+- Ent docs: https://entgo.io/docs/hooks/#hooks-registration — Schema hooks and runtime registration
+- Ent source: `entgo.io/ent@v0.14.6/ent.go` — `ent.Mutation`, `ent.Hook`, `ent.Interceptor`, `ent.Traverser`
+- Mixin: `ent/mixin/soft_delete_mixin.go`
+- Template: `ent/extension/templates/builder/query.tmpl`
