@@ -50,6 +50,8 @@ ent/*_create.go
 ent/*_delete.go
 ent/*_query.go
 ent/*_update.go
+ent/intercept/
+ent/*ql.go
 
 # SQLite database created by running the tutorial
 ent.db

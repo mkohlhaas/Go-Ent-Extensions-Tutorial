@@ -10,6 +10,9 @@ import (
 	"ent-extensions-tutorial/ent/schema"
 	"ent-extensions-tutorial/ent/user"
 
+	// Import ent/runtime to auto-register schema/mixin hooks and interceptors.
+	_ "ent-extensions-tutorial/ent/runtime"
+
 	_ "github.com/mattn/go-sqlite3"
 )
 

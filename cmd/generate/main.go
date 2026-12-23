@@ -14,6 +14,7 @@ func main() {
 	
 	opts := []entc.Option{
 		entc.Extensions(extension.Extensions()...),
+		entc.FeatureNames("sql/upsert", "sql/modifier", "intercept", "entql"),
 	}
 	
 	if err := entc.Generate("../../ent/schema", &gen.Config{

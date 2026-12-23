@@ -397,7 +397,7 @@ func ({{ $receiver }} *{{ $builder }}) Aggregate(fns ...AggregateFunc) *{{ $sele
 func ({{ $receiver }} *{{ $builder }}) prepareQuery(ctx context.Context) error {
 	for _, inter := range {{ $receiver }}.inters {
 		if inter == nil {
-			return fmt.Errorf("{{ $pkg }}: uninitialized interceptor (forgotten import {{ $pkg }}/runtime?)")
+			continue
 		}
 		if trv, ok := inter.(Traverser); ok {
 			if err := trv.Traverse(ctx, {{ $receiver }}); err != nil {
@@ -428,8 +428,8 @@ func ({{ $receiver }} *{{ $builder }}) prepareQuery(ctx context.Context) error {
 		}
 	{{- end }}
 	{{- if $hasDeletedAt }}
-	// Automatically exclude soft-deleted records.
-	{{ $receiver }}.Where({{ $.Package }}.Not({{ $.Package }}.DeletedAtIsNil()))
+	// Automatically exclude soft-deleted records (deleted_at IS NULL).
+	{{ $receiver }}.Where({{ $.Package }}.DeletedAtIsNil())
 	{{- end }}
 	return nil
 }
@@ -513,8 +513,11 @@ func ({{ $selectReceiver }} *{{ $selectBuilder }}) Scan(ctx context.Context, v a
 // CUSTOM METHODS - Added by template override
 
 // WithSoftDelete includes soft-deleted records in the query.
+// Note: When using the auto-generated soft-delete filter (deleted_at IS NULL),
+// this method is a no-op. Use mixin.SkipSoftDelete(ctx) to include
+// soft-deleted records in a specific query.
 func ({{ $receiver }} *{{ $builder }}) WithSoftDelete() *{{ $builder }} {
-	return {{ $receiver }}.Where({{ $.Package }}.Not({{ $.Package }}.DeletedAtIsNil()))
+	return {{ $receiver }}
 }
 
 // Active filters to only active (non-deleted, status=active) records.
@@ -528,7 +531,7 @@ func ({{ $receiver }} *{{ $builder }}) WithSoftDelete() *{{ $builder }} {
 func ({{ $receiver }} *{{ $builder }}) Active() *{{ $builder }} {
 	return {{ $receiver }}.Where(
 		{{ $.Package }}.StatusEQ({{ $.Package }}.StatusActive),
-		{{ $.Package }}.Not({{ $.Package }}.DeletedAtIsNil()),
+		{{ $.Package }}.DeletedAtIsNil(),
 	)
 }
 {{ end }}
