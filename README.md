@@ -131,6 +131,8 @@ func (User) Mixin() []ent.Mixin {
 - Can include `Hooks()` for mutation logic
 - Type-safe - fields appear on generated structs
 
+> **Graph vs node templates**: see [`docs/GRAPH_VS_NODE_TEMPLATES.md`](docs/GRAPH_VS_NODE_TEMPLATES.md) for how to tell whether an Ent template runs per entity (`gen.Type`) or for the whole graph (`gen.Graph`).
+
 ---
 
 ## 2. Template Overrides (`ent/extension/templates/builder/`)
