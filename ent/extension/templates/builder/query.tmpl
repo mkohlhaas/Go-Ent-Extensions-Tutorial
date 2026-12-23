@@ -387,6 +387,13 @@ func ({{ $receiver }} *{{ $builder }}) Aggregate(fns ...AggregateFunc) *{{ $sele
 	return {{ $receiver }}.Select().Aggregate(fns...)
 }
 
+{{ $hasDeletedAt := false }}
+{{ range $f := $.Fields }}
+	{{ if eq $f.Name "deleted_at" }}
+		{{ $hasDeletedAt = true }}
+	{{ end }}
+{{ end }}
+
 func ({{ $receiver }} *{{ $builder }}) prepareQuery(ctx context.Context) error {
 	for _, inter := range {{ $receiver }}.inters {
 		if inter == nil {
@@ -419,6 +426,10 @@ func ({{ $receiver }} *{{ $builder }}) prepareQuery(ctx context.Context) error {
 		if err := {{ $.Package }}.Policy.EvalQuery(ctx, {{ $receiver }}); err != nil {
 			return err
 		}
+	{{- end }}
+	{{- if $hasDeletedAt }}
+	// Automatically exclude soft-deleted records.
+	{{ $receiver }}.Where({{ $.Package }}.Not({{ $.Package }}.DeletedAtIsNil()))
 	{{- end }}
 	return nil
 }
