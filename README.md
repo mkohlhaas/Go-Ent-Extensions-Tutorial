@@ -4,12 +4,52 @@ A comprehensive tutorial repository demonstrating all 4 extension mechanisms in 
 
 ## Extension Mechanisms Covered
 
-| # | Mechanism | Directory | Complexity | Use Case | Status |
-|---|-----------|-----------|------------|----------|--------|
-| 1 | **Mixins** | `ent/mixin/` | ⭐ Easy | Reusable field/edge groups | ✅ Done |
-| 2 | **Template Overrides** | `ent/extension/templates/builder/` | ⭐⭐ Medium | Custom Query/Mutation methods via TemplateExtension | ⏳ Pending |
-| 3 | **Annotations** | Schema files | ⭐⭐ Medium | Metadata for codegen | ⏳ Pending |
-| 4 | **entc.Extensions** | `ent/extension/` | ⭐⭐⭐ Advanced | Full codegen plugins: hooks, graph inspection, generate extra files | ⏳ Pending |
+<table style="font-size: 0.7em;">
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Mechanism</th>
+      <th>Directory</th>
+      <th>Complexity</th>
+      <th>Use Case</th>
+      <th>Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1</td>
+      <td><strong>Mixins</strong></td>
+      <td><code>ent/mixin/</code></td>
+      <td>⭐ Easy</td>
+      <td>Reusable field/edge groups</td>
+      <td>✅ Done</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td><strong>Template Overrides</strong></td>
+      <td><code>ent/extension/templates/builder/</code></td>
+      <td>⭐⭐ Medium</td>
+      <td>Custom Query/Mutation methods via TemplateExtension</td>
+      <td>⏳ Pending</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td><strong>Annotations</strong></td>
+      <td>Schema files</td>
+      <td>⭐⭐ Medium</td>
+      <td>Metadata for codegen</td>
+      <td>⏳ Pending</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td><strong>entc.Extensions</strong></td>
+      <td><code>ent/extension/</code></td>
+      <td>⭐⭐⭐ Advanced</td>
+      <td>Full codegen plugins: hooks, graph inspection, generate extra files</td>
+      <td>⏳ Pending</td>
+    </tr>
+  </tbody>
+</table>
 
 ---
 
