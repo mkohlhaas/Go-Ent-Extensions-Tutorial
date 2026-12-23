@@ -132,6 +132,8 @@ func (User) Mixin() []ent.Mixin {
 - Type-safe - fields appear on generated structs
 
 > **Graph vs node templates**: see [`docs/GRAPH_VS_NODE_TEMPLATES.md`](docs/GRAPH_VS_NODE_TEMPLATES.md) for how to tell whether an Ent template runs per entity (`gen.Type`) or for the whole graph (`gen.Graph`).
+>
+> **Mixins and the default `id` field**: see [`docs/MIXIN_ID_FIELD.md`](docs/MIXIN_ID_FIELD.md) for why a mixin-provided `id` field (e.g. `UUIDMixin`) replaces — rather than clashes with — Ent's default primary key.
 
 ---
 
